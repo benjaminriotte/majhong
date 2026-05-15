@@ -779,8 +779,9 @@ class BoardGenerator {
   ) {
     final templates = templateIds.isEmpty
         ? _templates.take(1).toList(growable: false)
-        : _templates
-              .where((template) => templateIds.contains(template.id))
+        : templateIds
+              .map(_resolveTemplate)
+              .whereType<_BoardTemplate>()
               .toList(growable: false);
     if (templates.isEmpty) {
       return const <BoardPreviewCell>[];
@@ -807,8 +808,9 @@ class BoardGenerator {
   }) {
     final preferredTemplates = templateIds.isEmpty
         ? _templates
-        : _templates
-              .where((template) => templateIds.contains(template.id))
+        : templateIds
+              .map(_resolveTemplate)
+              .whereType<_BoardTemplate>()
               .toList(growable: false);
     final templates = preferredTemplates.isEmpty
         ? _templates
@@ -1031,6 +1033,420 @@ class BoardGenerator {
       baseMask: baseMask,
       reliefProfiles: _reliefProfilesForTemplate(id),
     );
+  }
+
+  static _BoardTemplate? _resolveTemplate(String templateId) {
+    for (final template in _templates) {
+      if (template.id == templateId) {
+        return template;
+      }
+    }
+
+    final separatorIndex = templateId.lastIndexOf('@');
+    if (separatorIndex <= 0 || separatorIndex >= templateId.length - 1) {
+      return null;
+    }
+
+    final variantId = templateId.substring(0, separatorIndex);
+    final baseId = templateId.substring(separatorIndex + 1);
+    _BoardTemplate? baseTemplate;
+    for (final template in _templates) {
+      if (template.id == baseId) {
+        baseTemplate = template;
+        break;
+      }
+    }
+    if (baseTemplate == null) {
+      return null;
+    }
+
+    final variantMask = _deriveVariantMask(
+      variantId: variantId,
+      baseId: baseId,
+      baseMask: baseTemplate.baseMask,
+    );
+    return _templateFromMask(
+      templateId,
+      '${baseTemplate.name} ${_variantLabel(variantId)}',
+      variantMask,
+    );
+  }
+
+  static List<String> _deriveVariantMask({
+    required String variantId,
+    required String baseId,
+    required List<String> baseMask,
+  }) {
+    final height = baseMask.length + 2;
+    final width = baseMask.fold<int>(0, (value, row) => max(value, row.length)) + 2;
+    final grid = List<List<bool>>.generate(
+      height,
+      (_) => List<bool>.filled(width, false),
+      growable: false,
+    );
+
+    for (var row = 0; row < baseMask.length; row++) {
+      final line = baseMask[row];
+      for (var column = 0; column < line.length; column++) {
+        if (line[column] == 'X') {
+          grid[row + 1][column + 1] = true;
+        }
+      }
+    }
+
+    final seed = _stableHash('$variantId|$baseId');
+    _addSignatureSpur(
+      grid,
+      axis: _EdgeAxis.top,
+      selector: seed % 7,
+      preferOuter: false,
+    );
+    _addSignatureSpur(
+      grid,
+      axis: _EdgeAxis.bottom,
+      selector: (seed >> 3) % 7,
+      preferOuter: false,
+    );
+    _addSignatureSpur(
+      grid,
+      axis: _EdgeAxis.left,
+      selector: (seed >> 6) % 7,
+      preferOuter: true,
+    );
+    _addSignatureSpur(
+      grid,
+      axis: _EdgeAxis.right,
+      selector: (seed >> 9) % 7,
+      preferOuter: true,
+    );
+
+    _carveInteriorAccent(
+      grid,
+      rowSelector: (seed >> 12) % 5,
+      columnSelector: (seed >> 15) % 5,
+    );
+    _carveInteriorAccent(
+      grid,
+      rowSelector: (seed >> 18) % 5,
+      columnSelector: (seed >> 21) % 5,
+    );
+
+    _trimCorner(
+      grid,
+      top: (seed & 1) == 0,
+      left: ((seed >> 1) & 1) == 0,
+    );
+    _trimCorner(
+      grid,
+      top: ((seed >> 2) & 1) == 0,
+      left: ((seed >> 3) & 1) == 1,
+    );
+
+    return _maskFromGrid(grid);
+  }
+
+  static int _stableHash(String value) {
+    var hash = 0x811C9DC5;
+    for (final unit in value.codeUnits) {
+      hash ^= unit;
+      hash = (hash * 0x01000193) & 0x7fffffff;
+    }
+    return hash;
+  }
+
+  static String _variantLabel(String variantId) {
+    final parts = variantId.split('_');
+    if (parts.isEmpty) {
+      return '';
+    }
+    return parts.last;
+  }
+
+  static void _addSignatureSpur(
+    List<List<bool>> grid, {
+    required _EdgeAxis axis,
+    required int selector,
+    required bool preferOuter,
+  }) {
+    final height = grid.length;
+    final width = grid.first.length;
+    if (height < 3 || width < 3) {
+      return;
+    }
+
+    switch (axis) {
+      case _EdgeAxis.top:
+      case _EdgeAxis.bottom:
+        final targetColumn = _bucketCoordinate(width, selector);
+        final column = _nearestOccupiedColumn(
+          grid,
+          targetColumn: targetColumn,
+          preferTop: axis == _EdgeAxis.top,
+        );
+        if (column == null) {
+          return;
+        }
+        if (axis == _EdgeAxis.top) {
+          final sourceRow = _topmostOccupiedRow(grid, column);
+          if (sourceRow != null && sourceRow > 0) {
+            for (var row = 0; row < sourceRow; row++) {
+              grid[row][column] = true;
+            }
+          }
+        } else {
+          final sourceRow = _bottommostOccupiedRow(grid, column);
+          if (sourceRow != null && sourceRow < height - 1) {
+            for (var row = sourceRow + 1; row < height; row++) {
+              grid[row][column] = true;
+            }
+          }
+        }
+      case _EdgeAxis.left:
+      case _EdgeAxis.right:
+        final targetRow = _bucketCoordinate(height, selector);
+        final row = _nearestOccupiedRow(
+          grid,
+          targetRow: targetRow,
+          preferLeft: axis == _EdgeAxis.left,
+        );
+        if (row == null) {
+          return;
+        }
+        if (axis == _EdgeAxis.left) {
+          final sourceColumn = _leftmostOccupiedColumn(grid, row);
+          if (sourceColumn != null && sourceColumn > 0) {
+            final limit = preferOuter ? 0 : max(0, sourceColumn - 1);
+            for (var column = limit; column < sourceColumn; column++) {
+              grid[row][column] = true;
+            }
+          }
+        } else {
+          final sourceColumn = _rightmostOccupiedColumn(grid, row);
+          if (sourceColumn != null && sourceColumn < width - 1) {
+            final start = preferOuter ? sourceColumn + 1 : min(width - 1, sourceColumn + 1);
+            for (var column = start; column < width; column++) {
+              grid[row][column] = true;
+            }
+          }
+        }
+    }
+  }
+
+  static int _bucketCoordinate(int length, int selector) {
+    final interior = max(1, length - 2);
+    final bucket = selector % 7;
+    final ratio = bucket / 6;
+    return 1 + ((interior - 1) * ratio).round();
+  }
+
+  static int? _nearestOccupiedColumn(
+    List<List<bool>> grid, {
+    required int targetColumn,
+    required bool preferTop,
+  }) {
+    final width = grid.first.length;
+    final height = grid.length;
+    int? bestColumn;
+    var bestDistance = 1 << 30;
+    for (var column = 0; column < width; column++) {
+      final row = preferTop
+          ? _topmostOccupiedRow(grid, column)
+          : _bottommostOccupiedRow(grid, column);
+      if (row == null) {
+        continue;
+      }
+      final distance = (column - targetColumn).abs();
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        bestColumn = column;
+      }
+    }
+    if (bestColumn != null) {
+      return bestColumn;
+    }
+    for (var row = 0; row < height; row++) {
+      for (var column = 0; column < width; column++) {
+        if (grid[row][column]) {
+          return column;
+        }
+      }
+    }
+    return null;
+  }
+
+  static int? _nearestOccupiedRow(
+    List<List<bool>> grid, {
+    required int targetRow,
+    required bool preferLeft,
+  }) {
+    final height = grid.length;
+    final width = grid.first.length;
+    int? bestRow;
+    var bestDistance = 1 << 30;
+    for (var row = 0; row < height; row++) {
+      final column = preferLeft
+          ? _leftmostOccupiedColumn(grid, row)
+          : _rightmostOccupiedColumn(grid, row);
+      if (column == null) {
+        continue;
+      }
+      final distance = (row - targetRow).abs();
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        bestRow = row;
+      }
+    }
+    if (bestRow != null) {
+      return bestRow;
+    }
+    for (var row = 0; row < height; row++) {
+      for (var column = 0; column < width; column++) {
+        if (grid[row][column]) {
+          return row;
+        }
+      }
+    }
+    return null;
+  }
+
+  static int? _topmostOccupiedRow(List<List<bool>> grid, int column) {
+    for (var row = 0; row < grid.length; row++) {
+      if (grid[row][column]) {
+        return row;
+      }
+    }
+    return null;
+  }
+
+  static int? _bottommostOccupiedRow(List<List<bool>> grid, int column) {
+    for (var row = grid.length - 1; row >= 0; row--) {
+      if (grid[row][column]) {
+        return row;
+      }
+    }
+    return null;
+  }
+
+  static int? _leftmostOccupiedColumn(List<List<bool>> grid, int row) {
+    for (var column = 0; column < grid[row].length; column++) {
+      if (grid[row][column]) {
+        return column;
+      }
+    }
+    return null;
+  }
+
+  static int? _rightmostOccupiedColumn(List<List<bool>> grid, int row) {
+    for (var column = grid[row].length - 1; column >= 0; column--) {
+      if (grid[row][column]) {
+        return column;
+      }
+    }
+    return null;
+  }
+
+  static void _carveInteriorAccent(
+    List<List<bool>> grid, {
+    required int rowSelector,
+    required int columnSelector,
+  }) {
+    final height = grid.length;
+    final width = grid.first.length;
+    final targetRow = 1 + (((max(1, height - 3)) * (rowSelector / 4)).round());
+    final targetColumn = 1 + (((max(1, width - 3)) * (columnSelector / 4)).round());
+
+    for (var radius = 0; radius < max(height, width); radius++) {
+      for (var row = max(1, targetRow - radius);
+          row <= min(height - 2, targetRow + radius);
+          row++) {
+        for (var column = max(1, targetColumn - radius);
+            column <= min(width - 2, targetColumn + radius);
+            column++) {
+          if (!grid[row][column]) {
+            continue;
+          }
+          final neighbors = _orthogonalNeighborCount(grid, row, column);
+          if (neighbors >= 3) {
+            grid[row][column] = false;
+            return;
+          }
+        }
+      }
+    }
+  }
+
+  static int _orthogonalNeighborCount(List<List<bool>> grid, int row, int column) {
+    var count = 0;
+    for (final (rowOffset, columnOffset) in const [
+      (-1, 0),
+      (1, 0),
+      (0, -1),
+      (0, 1),
+    ]) {
+      final nextRow = row + rowOffset;
+      final nextColumn = column + columnOffset;
+      if (nextRow < 0 ||
+          nextRow >= grid.length ||
+          nextColumn < 0 ||
+          nextColumn >= grid[nextRow].length) {
+        continue;
+      }
+      if (grid[nextRow][nextColumn]) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  static void _trimCorner(
+    List<List<bool>> grid, {
+    required bool top,
+    required bool left,
+  }) {
+    final row = top ? 1 : grid.length - 2;
+    final column = left ? 1 : grid[row].length - 2;
+    if (!grid[row][column]) {
+      return;
+    }
+    final neighbors = _orthogonalNeighborCount(grid, row, column);
+    if (neighbors >= 2) {
+      grid[row][column] = false;
+    }
+  }
+
+  static List<String> _maskFromGrid(List<List<bool>> grid) {
+    var top = 0;
+    var bottom = grid.length - 1;
+    while (top < grid.length && !grid[top].contains(true)) {
+      top++;
+    }
+    while (bottom >= 0 && !grid[bottom].contains(true)) {
+      bottom--;
+    }
+
+    var left = grid.first.length - 1;
+    var right = 0;
+    for (var row = top; row <= bottom; row++) {
+      for (var column = 0; column < grid[row].length; column++) {
+        if (!grid[row][column]) {
+          continue;
+        }
+        left = min(left, column);
+        right = max(right, column);
+      }
+    }
+
+    if (top > bottom || left > right) {
+      return const <String>['XX', 'XX'];
+    }
+
+    return [
+      for (var row = top; row <= bottom; row++)
+        String.fromCharCodes([
+          for (var column = left; column <= right; column++)
+            grid[row][column] ? 88 : 46,
+        ]),
+    ];
   }
 
   static List<_BoardSlot> _slotsFromMask(
@@ -1339,7 +1755,6 @@ class BoardGenerator {
       case 'sceau':
       case 'totem':
         return const [_ReliefProfile.centralPeak];
-      case 'pont_imperial':
       case 'bambou':
       case 'arbre':
         return const [_ReliefProfile.bridge, _ReliefProfile.centralPeak];
@@ -1469,6 +1884,8 @@ class _CellMetrics {
 }
 
 enum _ReliefProfile { centralPeak, twinTowers, terraced, bridge, crown }
+
+enum _EdgeAxis { top, bottom, left, right }
 
 class BoardPreviewCell {
   const BoardPreviewCell({

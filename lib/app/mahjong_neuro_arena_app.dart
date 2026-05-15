@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../features/game/controllers/game_controller.dart';
+import '../features/game/screens/board_family_screen.dart';
 import '../features/game/screens/game_screen.dart';
 import '../features/game/screens/home_screen.dart';
 import '../features/game/screens/result_screen.dart';
@@ -52,6 +53,7 @@ class MahjongNeuroArenaApp extends StatelessWidget {
         initialRoute: HomeScreen.routeName,
         routes: {
           HomeScreen.routeName: (_) => const HomeScreen(),
+          BoardFamilyScreen.routeName: (_) => const BoardFamilyScreen(),
           GameScreen.routeName: (_) => const GameScreen(),
           ResultScreen.routeName: (_) => const ResultScreen(),
           ProgressionScreen.routeName: (_) => const ProgressionScreen(),

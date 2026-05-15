@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../theme/app_theme.dart';
 import '../../../core/widgets/arena_shell.dart';
+import '../../../core/models/arena_scene_theme.dart';
 
 class HudBar extends StatelessWidget {
   const HudBar({
@@ -17,6 +18,8 @@ class HudBar extends StatelessWidget {
     required this.targetProgress,
     required this.pressureLabel,
     required this.focusHint,
+    required this.sceneTheme,
+    required this.familyColors,
   });
 
   final int score;
@@ -30,6 +33,8 @@ class HudBar extends StatelessWidget {
   final double targetProgress;
   final String pressureLabel;
   final String focusHint;
+  final ArenaSceneTheme sceneTheme;
+  final List<Color> familyColors;
 
   String get _formattedRemaining {
     final minutes = remainingSeconds ~/ 60;
@@ -39,8 +44,34 @@ class HudBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FrostCard(
+    return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            sceneTheme.backgroundMid.withValues(alpha: 0.88),
+            sceneTheme.backgroundBottom.withValues(alpha: 0.94),
+          ],
+        ),
+        border: Border.all(
+          color: familyColors[1].withValues(alpha: 0.22),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.22),
+            blurRadius: 22,
+            offset: const Offset(0, 10),
+          ),
+          BoxShadow(
+            color: sceneTheme.glow.withValues(alpha: 0.16),
+            blurRadius: 18,
+            spreadRadius: 1,
+          ),
+        ],
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -48,12 +79,18 @@ class HudBar extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              _MetricPill(label: 'Score', value: '$score'),
+              _MetricPill(
+                label: 'Score',
+                value: '$score',
+                accent: familyColors.isNotEmpty ? familyColors[2] : AppTheme.accent,
+                sceneTheme: sceneTheme,
+              ),
               const SizedBox(width: 8),
               _MetricPill(
                 label: 'Combo',
                 value: 'x$combo',
-                accent: AppTheme.warning,
+                accent: familyColors.length > 1 ? familyColors[1] : AppTheme.warning,
+                sceneTheme: sceneTheme,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -62,6 +99,8 @@ class HudBar extends StatelessWidget {
                   value: timerProgress,
                   isFinalWindow: isFinalWindow,
                   formattedRemaining: _formattedRemaining,
+                  sceneTheme: sceneTheme,
+                  familyColors: familyColors,
                 ),
               ),
             ],
@@ -78,30 +117,45 @@ class _PremiumTimerBar extends StatelessWidget {
     required this.value,
     required this.isFinalWindow,
     required this.formattedRemaining,
+    required this.sceneTheme,
+    required this.familyColors,
   });
 
   final String currentLevelLabel;
   final double value;
   final bool isFinalWindow;
   final String formattedRemaining;
+  final ArenaSceneTheme sceneTheme;
+  final List<Color> familyColors;
 
   @override
   Widget build(BuildContext context) {
     final clampedValue = value.clamp(0.0, 1.0);
     final fillColors = isFinalWindow
         ? const [Color(0xFFF0C18E), Color(0xFFD08C52), Color(0xFFC85B5A)]
-        : const [Color(0xFFE7D59C), Color(0xFF9CCB8D), Color(0xFF7BAA8B)];
+        : [
+            familyColors.length > 2 ? familyColors[2] : const Color(0xFFE7D59C),
+            familyColors.length > 1 ? familyColors[1] : const Color(0xFF9CCB8D),
+            familyColors.isNotEmpty ? familyColors[0] : const Color(0xFF7BAA8B),
+          ];
 
     return Container(
       height: 34,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(999),
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF3A4A34), Color(0xFF243122)],
+          colors: [
+            sceneTheme.backgroundMid.withValues(alpha: 0.92),
+            sceneTheme.backgroundBottom.withValues(alpha: 0.96),
+          ],
         ),
-        border: Border.all(color: const Color(0x66E7D2A0)),
+        border: Border.all(
+          color: familyColors.length > 2
+              ? familyColors[2].withValues(alpha: 0.5)
+              : const Color(0x66E7D2A0),
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.26),
@@ -109,7 +163,7 @@ class _PremiumTimerBar extends StatelessWidget {
             offset: const Offset(0, 6),
           ),
           BoxShadow(
-            color: const Color(0x22F1DEAE),
+            color: sceneTheme.glow.withValues(alpha: 0.22),
             blurRadius: 1,
             spreadRadius: 1,
           ),
@@ -141,10 +195,13 @@ class _PremiumTimerBar extends StatelessWidget {
               child: Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(999),
-                  gradient: const LinearGradient(
+                  gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [Color(0xFF162119), Color(0xFF0D140F)],
+                    colors: [
+                      sceneTheme.backgroundTop.withValues(alpha: 0.92),
+                      sceneTheme.backgroundBottom.withValues(alpha: 0.98),
+                    ],
                   ),
                 ),
                 child: LayoutBuilder(
@@ -270,11 +327,13 @@ class _MetricPill extends StatelessWidget {
     required this.label,
     required this.value,
     this.accent = AppTheme.accent,
+    this.sceneTheme = ArenaShell.defaultSceneTheme,
   });
 
   final String label;
   final String value;
   final Color accent;
+  final ArenaSceneTheme sceneTheme;
 
   @override
   Widget build(BuildContext context) {
@@ -282,12 +341,15 @@ class _MetricPill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0x26F4EAD8), Color(0x102E241D)],
+          colors: [
+            sceneTheme.highlight.withValues(alpha: 0.14),
+            sceneTheme.backgroundBottom.withValues(alpha: 0.5),
+          ],
         ),
-        border: Border.all(color: AppTheme.gold.withValues(alpha: 0.16)),
+        border: Border.all(color: accent.withValues(alpha: 0.22)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

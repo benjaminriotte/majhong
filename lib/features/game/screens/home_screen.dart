@@ -7,9 +7,8 @@ import '../../progression/controllers/player_progress_controller.dart';
 import '../../progression/screens/progression_screen.dart';
 import '../../settings/screens/settings_screen.dart';
 import '../controllers/game_controller.dart';
-import '../engine/board_generator.dart';
-import '../models/arena_config.dart';
-import 'game_screen.dart';
+import '../models/board_arena_family.dart';
+import 'board_family_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -38,7 +37,7 @@ class HomeScreen extends StatelessWidget {
                     gradient: const LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [Color(0x337C2F2E), Color(0x11271C17)],
+                      colors: [Color(0x338ED7A5), Color(0x11271C17)],
                     ),
                     border: Border.all(
                       color: AppTheme.gold.withValues(alpha: 0.2),
@@ -77,18 +76,18 @@ class HomeScreen extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 18),
             Container(
-              padding: const EdgeInsets.all(22),
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(30),
-                gradient: const LinearGradient(
+                borderRadius: BorderRadius.circular(28),
+                gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    Color(0xFF3A2A22),
-                    Color(0xFF2A211B),
-                    Color(0xFF4A3429),
+                    const Color(0xFF1E3022).withValues(alpha: 0.9),
+                    const Color(0xFF18281D).withValues(alpha: 0.94),
+                    const Color(0xFF243528).withValues(alpha: 0.86),
                   ],
                 ),
                 border: Border.all(
@@ -105,28 +104,76 @@ class HomeScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Progression des etoiles',
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Progression des etoiles',
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(fontWeight: FontWeight.w800),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Chaque arene se joue sur trois paliers de maitrise.',
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(
+                                    color: AppTheme.textMuted,
+                                    height: 1.25,
+                                  ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(18),
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Color(0x338ED7A5), Color(0x11FFFFFF)],
+                          ),
+                          border: Border.all(
+                            color: AppTheme.gold.withValues(alpha: 0.18),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Collection',
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(color: AppTheme.textMuted),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${profile.arenaStars.values.fold<int>(0, (a, b) => a + b)}*',
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(
+                                    color: AppTheme.gold,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Chaque arene commence avec 90s, 4 indices et 3 melanges.',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppTheme.textMuted,
-                      height: 1.35,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
                   Row(
                     children: [
                       Expanded(
                         child: _StarTierCard(
                           tier: '1',
                           level: 'Deb.',
-                          accent: const Color(0xFFD08C52),
+                          accent: AppTheme.warning,
                           rules: const ['90s', '4 ind.', '3 mel.'],
                         ),
                       ),
@@ -150,94 +197,112 @@ class HomeScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 18),
-                  Text(
-                    'Arena',
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: _HeroMetric(
+                    label: 'Ligue',
+                    value: profile.league,
+                    accent: AppTheme.gold,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _HeroMetric(
+                    label: 'Record',
+                    value: '${profile.bestScore}',
+                    accent: AppTheme.accent,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _HeroMetric(
+                    label: 'Serie',
+                    value: '${profile.currentStreak}',
+                    accent: AppTheme.highlight,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Grandes familles',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      const spacing = 6.0;
-                      final columnCount = constraints.maxWidth >= 620
-                          ? 8
-                          : constraints.maxWidth >= 470
-                          ? 6
-                          : 5;
-                      final itemWidth =
-                          (constraints.maxWidth -
-                              (spacing * (columnCount - 1))) /
-                          columnCount;
+                ),
+                Text(
+                  '10 mondes',
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: AppTheme.textMuted,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                const spacing = 10.0;
+                final columnCount = constraints.maxWidth >= 900
+                    ? 4
+                    : constraints.maxWidth >= 620
+                    ? 3
+                    : constraints.maxWidth >= 340
+                    ? 2
+                    : 1;
+                final itemWidth =
+                    (constraints.maxWidth - (spacing * (columnCount - 1))) /
+                    columnCount;
 
-                      return Wrap(
-                        spacing: spacing,
-                        runSpacing: spacing,
-                        children: [
-                          for (final boardArena in BoardArenaCatalog.all)
-                            SizedBox(
-                              width: itemWidth,
-                              child: _BoardArenaChoiceChip(
-                                arena: boardArena,
-                                stars: profile.arenaStars[boardArena.id] ?? 0,
-                                selected:
-                                    gameController.selectedBoardArena.id ==
-                                    boardArena.id,
-                                onTap: () async {
-                                  final controller = context
-                                      .read<GameController>();
-                                  controller.selectBoardArena(boardArena);
-                                  await controller.startNewGame();
-                                  if (context.mounted) {
-                                    Navigator.pushNamed(
-                                      context,
-                                      GameScreen.routeName,
-                                    );
-                                  }
-                                },
-                              ),
-                            ),
-                        ],
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _HeroMetric(
-                          label: 'Ligue',
-                          value: profile.league,
-                          accent: AppTheme.gold,
+                return Wrap(
+                  spacing: spacing,
+                  runSpacing: spacing,
+                  children: [
+                    for (final family in BoardArenaFamilyCatalog.all)
+                      SizedBox(
+                        width: itemWidth,
+                        child: _BoardArenaFamilyCard(
+                          family: family,
+                          unlockedStars: family.arenas.fold<int>(
+                            0,
+                            (value, arena) =>
+                                value + (profile.arenaStars[arena.id] ?? 0),
+                          ),
+                          selectedArenaId: gameController.selectedBoardArena.id,
+                          onTap: () {
+                            Navigator.pushNamed(
+                              context,
+                              BoardFamilyScreen.routeName,
+                              arguments: family.id,
+                            );
+                          },
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _HeroMetric(
-                          label: 'Record',
-                          value: '${profile.bestScore}',
-                          accent: AppTheme.accent,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _HeroMetric(
-                          label: 'Serie',
-                          value: '${profile.currentStreak}',
-                          accent: AppTheme.highlight,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 18),
             Row(
               children: [
                 Expanded(
                   child: FrostCard(
+                    padding: const EdgeInsets.all(14),
+                    gradientColors: [
+                      const Color(0xFF203528).withValues(alpha: 0.88),
+                      const Color(0xFF14241B).withValues(alpha: 0.94),
+                    ],
+                    borderColor: AppTheme.accent.withValues(alpha: 0.18),
+                    glowColor: AppTheme.accent,
                     child: _StatLine(
                       title: 'Taux de victoire',
                       value: '${(profile.winRate * 100).round()}%',
@@ -248,6 +313,13 @@ class HomeScreen extends StatelessWidget {
                 const SizedBox(width: 14),
                 Expanded(
                   child: FrostCard(
+                    padding: const EdgeInsets.all(14),
+                    gradientColors: [
+                      const Color(0xFF2B2740).withValues(alpha: 0.88),
+                      const Color(0xFF171421).withValues(alpha: 0.94),
+                    ],
+                    borderColor: AppTheme.plum.withValues(alpha: 0.18),
+                    glowColor: AppTheme.plum,
                     child: _StatLine(
                       title: 'Niveau joueur',
                       value: '${profile.playerLevel}',
@@ -259,6 +331,13 @@ class HomeScreen extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             FrostCard(
+              padding: const EdgeInsets.all(16),
+              gradientColors: [
+                const Color(0xFF1A2A20).withValues(alpha: 0.9),
+                const Color(0xFF111A15).withValues(alpha: 0.96),
+              ],
+              borderColor: AppTheme.gold.withValues(alpha: 0.16),
+              glowColor: AppTheme.gold,
               child: Row(
                 children: [
                   Expanded(
@@ -319,7 +398,7 @@ class _HeroMetric extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0x22F5EAD8), Color(0x1032251D)],
+          colors: [Color(0x228ED7A5), Color(0x101C2B20)],
         ),
         border: Border.all(color: AppTheme.gold.withValues(alpha: 0.14)),
       ),
@@ -434,313 +513,197 @@ class _StarTierCard extends StatelessWidget {
   }
 }
 
-// ignore: unused_element
-class _ArenaChoiceChip extends StatelessWidget {
-  const _ArenaChoiceChip({
-    required this.arena,
-    required this.selected,
+class _BoardArenaFamilyCard extends StatelessWidget {
+  const _BoardArenaFamilyCard({
+    required this.family,
+    required this.unlockedStars,
+    required this.selectedArenaId,
     required this.onTap,
   });
 
-  final ArenaConfig arena;
-  final bool selected;
+  final BoardArenaFamily family;
+  final int unlockedStars;
+  final String selectedArenaId;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final containsSelected = family.arenas.any(
+      (arena) => arena.id == selectedArenaId,
+    );
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(18),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+        padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(18),
-          color: selected
-              ? const Color(0x2AD8BB78)
-              : Colors.white.withValues(alpha: 0.04),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              family.colors[0].withValues(alpha: containsSelected ? 0.62 : 0.46),
+              family.colors[1].withValues(alpha: containsSelected ? 0.28 : 0.18),
+              family.colors[2].withValues(alpha: 0.1),
+            ],
+          ),
           border: Border.all(
-            color: selected
-                ? AppTheme.gold.withValues(alpha: 0.42)
+            color: containsSelected
+                ? AppTheme.gold.withValues(alpha: 0.34)
                 : Colors.white.withValues(alpha: 0.08),
           ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.14),
+              blurRadius: 14,
+              offset: const Offset(0, 8),
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              arena.name,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-                color: selected ? AppTheme.gold : AppTheme.textPrimary,
+            Container(
+              height: 46,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    family.colors[0].withValues(alpha: 0.72),
+                    family.colors[1].withValues(alpha: 0.46),
+                    family.colors[2].withValues(alpha: 0.18),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              arena.subtitle,
-              maxLines: 3,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: AppTheme.textMuted,
-                fontSize: 10.5,
-                height: 1.1,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ignore: unused_element
-class _ArenaLaunchButton extends StatelessWidget {
-  const _ArenaLaunchButton({required this.arena, required this.selected});
-
-  final ArenaConfig arena;
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    final controller = context.read<GameController>();
-
-    return SizedBox(
-      width: double.infinity,
-      child: ElevatedButton(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: selected
-              ? const Color(0xFF8A3532)
-              : AppTheme.panelStrong.withValues(alpha: 0.92),
-          foregroundColor: AppTheme.textPrimary,
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: BorderSide(
-              color: selected
-                  ? AppTheme.gold.withValues(alpha: 0.4)
-                  : Colors.white.withValues(alpha: 0.08),
-            ),
-          ),
-        ),
-        onPressed: () async {
-          controller.selectArena(arena);
-          await controller.startNewGame(arena: arena);
-          if (context.mounted) {
-            Navigator.pushNamed(context, GameScreen.routeName);
-          }
-        },
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
+              child: Stack(
                 children: [
-                  Text(
-                    arena.name,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: selected ? AppTheme.gold : AppTheme.textPrimary,
+                  Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        gradient: LinearGradient(
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                          colors: [
+                            Colors.white.withValues(alpha: 0.08),
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    arena.subtitle.replaceAll('\n', '  •  '),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppTheme.textMuted,
-                      height: 1.2,
+                  Positioned(
+                    left: 8,
+                    top: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(999),
+                        color: Colors.black.withValues(alpha: 0.16),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.08),
+                        ),
+                      ),
+                      child: Text(
+                        family.sceneTheme.atmosphereLabel,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: AppTheme.textPrimary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 12),
-            Icon(
-              Icons.play_arrow_rounded,
-              color: selected ? AppTheme.gold : AppTheme.textPrimary,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _BoardArenaChoiceChip extends StatelessWidget {
-  const _BoardArenaChoiceChip({
-    required this.arena,
-    required this.stars,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final BoardArenaConfig arena;
-  final int stars;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final compactName = arena.name == 'Aleatoire' ? 'Mix' : arena.name;
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
-          color: selected
-              ? const Color(0x228ED7A5)
-              : Colors.white.withValues(alpha: 0.04),
-          border: Border.all(
-            color: selected
-                ? AppTheme.accent.withValues(alpha: 0.42)
-                : Colors.white.withValues(alpha: 0.08),
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              height: 24,
-              width: double.infinity,
-              child: _ArenaPreview(
-                cells: BoardGenerator.previewCellsForTemplates(
-                  arena.templateIds,
-                ),
-                selected: selected,
-              ),
-            ),
-            const SizedBox(height: 5),
-            SizedBox(
-              width: double.infinity,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  compactName,
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: selected ? AppTheme.accent : AppTheme.textPrimary,
-                  ),
-                  maxLines: 1,
-                ),
-              ),
-            ),
-            const SizedBox(height: 3),
+            const SizedBox(height: 6),
             Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(
-                3,
-                (index) => Padding(
-                  padding: EdgeInsets.only(right: index == 2 ? 0 : 3),
-                  child: Icon(
-                    index < stars
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    family.name,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(999),
+                    color: family.colors[1].withValues(alpha: 0.16),
+                  ),
+                  child: Text(
+                    '${family.arenas.length}',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: family.colors[2],
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: containsSelected ? AppTheme.gold : AppTheme.textMuted,
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text(
+              family.subtitle,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: AppTheme.textMuted,
+                height: 1.1,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                for (var i = 0; i < 3; i++) ...[
+                  Icon(
+                    i == 0 && unlockedStars > 0
                         ? Icons.star_rounded
                         : Icons.star_border_rounded,
-                    size: 10,
-                    color: index < stars
+                    size: 13,
+                    color: i == 0 && unlockedStars > 0
                         ? AppTheme.gold
-                        : Colors.white.withValues(alpha: 0.24),
+                        : Colors.white.withValues(alpha: 0.22),
+                  ),
+                  if (i != 2) const SizedBox(width: 2),
+                ],
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    '$unlockedStars / 120 etoiles',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: AppTheme.textMuted,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-              ),
+              ],
             ),
           ],
         ),
       ),
     );
-  }
-}
-
-class _ArenaPreview extends StatelessWidget {
-  const _ArenaPreview({required this.cells, required this.selected});
-
-  final List<BoardPreviewCell> cells;
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8),
-        color: Colors.black.withValues(alpha: 0.12),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(3),
-        child: CustomPaint(
-          painter: _ArenaPreviewPainter(cells: cells, selected: selected),
-        ),
-      ),
-    );
-  }
-}
-
-class _ArenaPreviewPainter extends CustomPainter {
-  const _ArenaPreviewPainter({required this.cells, required this.selected});
-
-  final List<BoardPreviewCell> cells;
-  final bool selected;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (cells.isEmpty) {
-      return;
-    }
-
-    final minColumn = cells
-        .map((cell) => cell.column)
-        .reduce((value, element) => value < element ? value : element);
-    final maxColumn = cells
-        .map((cell) => cell.column)
-        .reduce((value, element) => value > element ? value : element);
-    final minRow = cells
-        .map((cell) => cell.row)
-        .reduce((value, element) => value < element ? value : element);
-    final maxRow = cells
-        .map((cell) => cell.row)
-        .reduce((value, element) => value > element ? value : element);
-
-    final logicalWidth = ((maxColumn - minColumn) / 2) + 1;
-    final logicalHeight = ((maxRow - minRow) / 2) + 1;
-    final tileSize = [
-      size.width / logicalWidth,
-      size.height / logicalHeight,
-    ].reduce((a, b) => a < b ? a : b);
-    final drawWidth = logicalWidth * tileSize;
-    final drawHeight = logicalHeight * tileSize;
-    final offsetX = (size.width - drawWidth) / 2;
-    final offsetY = (size.height - drawHeight) / 2;
-    final orderedCells = [...cells]..sort((a, b) => a.layer.compareTo(b.layer));
-
-    final strokePaint = Paint()
-      ..color = Colors.white.withValues(alpha: selected ? 0.22 : 0.12)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.7;
-
-    for (final cell in orderedCells) {
-      final layerShift = cell.layer * (tileSize * 0.12);
-      final x =
-          offsetX + (((cell.column - minColumn) / 2) * tileSize) + layerShift;
-      final y = offsetY + (((cell.row - minRow) / 2) * tileSize) - layerShift;
-      final fillPaint = Paint()
-        ..color = (selected ? AppTheme.accent : AppTheme.gold).withValues(
-          alpha: cell.layer > 0
-              ? (selected ? 0.96 : 0.72)
-              : (selected ? 0.78 : 0.46),
-        );
-      final rect = RRect.fromRectAndRadius(
-        Rect.fromLTWH(x, y, tileSize - 1.2, tileSize - 1.2),
-        const Radius.circular(2.4),
-      );
-      canvas.drawRRect(rect, fillPaint);
-      canvas.drawRRect(rect, strokePaint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _ArenaPreviewPainter oldDelegate) {
-    return oldDelegate.cells != cells || oldDelegate.selected != selected;
   }
 }
 

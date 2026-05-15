@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/models/arena_scene_theme.dart';
 import '../../../core/widgets/arena_shell.dart';
 import '../../progression/controllers/player_progress_controller.dart';
 import '../../../theme/app_theme.dart';
 import '../controllers/game_controller.dart';
+import '../models/board_arena_family.dart';
 import '../models/game_session_model.dart';
 import 'game_screen.dart';
 import 'home_screen.dart';
@@ -32,9 +34,14 @@ class ResultScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final isVictory = session.didWin;
     final headline = isVictory ? 'Belle manche.' : 'Peut mieux faire.';
+    final family = BoardArenaFamilyCatalog.byArenaId(session.boardArenaId);
+    final sceneTheme = family?.sceneTheme ?? ArenaShell.defaultSceneTheme;
+    final familyColors = family?.colors ??
+        const <Color>[AppTheme.accent, AppTheme.gold, AppTheme.highlight];
 
     return Scaffold(
       body: ArenaShell(
+        sceneTheme: sceneTheme,
         child: LayoutBuilder(
           builder: (context, constraints) {
             return Padding(
@@ -53,6 +60,12 @@ class ResultScreen extends StatelessWidget {
                           width: double.infinity,
                           child: FrostCard(
                             padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+                            gradientColors: [
+                              sceneTheme.backgroundMid.withValues(alpha: 0.88),
+                              sceneTheme.backgroundBottom.withValues(alpha: 0.94),
+                            ],
+                            borderColor: familyColors[1].withValues(alpha: 0.24),
+                            glowColor: sceneTheme.glow,
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisSize: MainAxisSize.min,
@@ -70,7 +83,7 @@ class ResultScreen extends StatelessWidget {
                                   'Score final ${session.score}',
                                   style: theme.textTheme.headlineSmall
                                       ?.copyWith(
-                                        color: AppTheme.gold,
+                                        color: familyColors[1],
                                         fontWeight: FontWeight.w800,
                                       ),
                                 ),
@@ -89,7 +102,11 @@ class ResultScreen extends StatelessWidget {
                                 const SizedBox(height: 10),
                                 _Panel(
                                   title: 'Statistiques clefs',
-                                  child: _StatsGrid(session: session),
+                                  child: _StatsGrid(
+                                    session: session,
+                                    sceneTheme: sceneTheme,
+                                    familyColors: familyColors,
+                                  ),
                                 ),
                               ],
                             ),
@@ -98,6 +115,12 @@ class ResultScreen extends StatelessWidget {
                         const SizedBox(height: 10),
                         FrostCard(
                           padding: const EdgeInsets.all(14),
+                          gradientColors: [
+                            sceneTheme.backgroundMid.withValues(alpha: 0.88),
+                            sceneTheme.backgroundBottom.withValues(alpha: 0.94),
+                          ],
+                          borderColor: familyColors[1].withValues(alpha: 0.24),
+                          glowColor: sceneTheme.glow,
                           child: _Panel(
                             title: 'Etoiles gagnees',
                             child: Column(
@@ -107,12 +130,16 @@ class ResultScreen extends StatelessWidget {
                                   child: _StarsCard(
                                     stars: session.earnedStars,
                                     levelLabel: session.earnedLevelLabel,
+                                    sceneTheme: sceneTheme,
+                                    familyColors: familyColors,
                                   ),
                                 ),
                                 const SizedBox(height: 8),
                                 _BestRunStatsRow(
                                   bestTimeSeconds: bestTimeSeconds,
                                   bestScore: bestScore,
+                                  sceneTheme: sceneTheme,
+                                  familyColors: familyColors,
                                 ),
                               ],
                             ),
@@ -122,6 +149,13 @@ class ResultScreen extends StatelessWidget {
                         SizedBox(
                           width: double.infinity,
                           child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: familyColors[0],
+                              foregroundColor: AppTheme.textPrimary,
+                              side: BorderSide(
+                                color: familyColors[2].withValues(alpha: 0.28),
+                              ),
+                            ),
                             onPressed: () async {
                               await context
                                   .read<GameController>()
@@ -143,6 +177,12 @@ class ResultScreen extends StatelessWidget {
                         SizedBox(
                           width: double.infinity,
                           child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: familyColors[2],
+                              side: BorderSide(
+                                color: familyColors[1].withValues(alpha: 0.34),
+                              ),
+                            ),
                             onPressed: () => Navigator.pushNamedAndRemoveUntil(
                               context,
                               HomeScreen.routeName,
@@ -195,10 +235,14 @@ class _BestRunStatsRow extends StatelessWidget {
   const _BestRunStatsRow({
     required this.bestTimeSeconds,
     required this.bestScore,
+    required this.sceneTheme,
+    required this.familyColors,
   });
 
   final int? bestTimeSeconds;
   final int bestScore;
+  final ArenaSceneTheme sceneTheme;
+  final List<Color> familyColors;
 
   @override
   Widget build(BuildContext context) {
@@ -209,6 +253,8 @@ class _BestRunStatsRow extends StatelessWidget {
             icon: Icons.bolt_rounded,
             label: 'Meilleur temps',
             value: bestTimeSeconds == null ? '--' : '${bestTimeSeconds}s',
+            sceneTheme: sceneTheme,
+            familyColors: familyColors,
           ),
         ),
         const SizedBox(width: 12),
@@ -217,6 +263,8 @@ class _BestRunStatsRow extends StatelessWidget {
             icon: Icons.emoji_events_rounded,
             label: 'Meilleur score',
             value: '$bestScore',
+            sceneTheme: sceneTheme,
+            familyColors: familyColors,
           ),
         ),
       ],
@@ -229,11 +277,15 @@ class _BestRunStatCard extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
+    required this.sceneTheme,
+    required this.familyColors,
   });
 
   final IconData icon;
   final String label;
   final String value;
+  final ArenaSceneTheme sceneTheme;
+  final List<Color> familyColors;
 
   @override
   Widget build(BuildContext context) {
@@ -245,15 +297,15 @@ class _BestRunStatCard extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            AppTheme.accent.withValues(alpha: 0.08),
-            Colors.white.withValues(alpha: 0.02),
+            sceneTheme.highlight.withValues(alpha: 0.14),
+            sceneTheme.backgroundBottom.withValues(alpha: 0.32),
           ],
         ),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        border: Border.all(color: familyColors[1].withValues(alpha: 0.16)),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: AppTheme.gold.withValues(alpha: 0.9)),
+          Icon(icon, size: 20, color: familyColors[1].withValues(alpha: 0.9)),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -267,7 +319,7 @@ class _BestRunStatCard extends StatelessWidget {
           Text(
             value,
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: AppTheme.gold,
+              color: familyColors[1],
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -278,9 +330,15 @@ class _BestRunStatCard extends StatelessWidget {
 }
 
 class _StatsGrid extends StatelessWidget {
-  const _StatsGrid({required this.session});
+  const _StatsGrid({
+    required this.session,
+    required this.sceneTheme,
+    required this.familyColors,
+  });
 
   final GameSessionModel session;
+  final ArenaSceneTheme sceneTheme;
+  final List<Color> familyColors;
 
   @override
   Widget build(BuildContext context) {
@@ -295,21 +353,29 @@ class _StatsGrid extends StatelessWidget {
               width: columnWidth,
               label: 'Temps',
               value: '${session.durationSeconds}s',
+              sceneTheme: sceneTheme,
+              familyColors: familyColors,
             ),
             _StatChip(
               width: columnWidth,
               label: 'Finition',
               value: '${(session.playerCompletion * 100).round()}%',
+              sceneTheme: sceneTheme,
+              familyColors: familyColors,
             ),
             _StatChip(
               width: columnWidth,
               label: 'Meilleur combo',
               value: 'x${session.bestCombo}',
+              sceneTheme: sceneTheme,
+              familyColors: familyColors,
             ),
             _StatChip(
               width: columnWidth,
               label: 'Score',
               value: '${session.score}',
+              sceneTheme: sceneTheme,
+              familyColors: familyColors,
             ),
           ],
         );
@@ -323,11 +389,15 @@ class _StatChip extends StatelessWidget {
     required this.width,
     required this.label,
     required this.value,
+    required this.sceneTheme,
+    required this.familyColors,
   });
 
   final double width;
   final String label;
   final String value;
+  final ArenaSceneTheme sceneTheme;
+  final List<Color> familyColors;
 
   @override
   Widget build(BuildContext context) {
@@ -336,16 +406,16 @@ class _StatChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Colors.white.withValues(alpha: 0.08),
-              Colors.white.withValues(alpha: 0.03),
+        borderRadius: BorderRadius.circular(18),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+              sceneTheme.highlight.withValues(alpha: 0.12),
+              sceneTheme.backgroundBottom.withValues(alpha: 0.3),
             ],
           ),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+          border: Border.all(color: familyColors[2].withValues(alpha: 0.14)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -376,10 +446,17 @@ class _StatChip extends StatelessWidget {
 }
 
 class _StarsCard extends StatelessWidget {
-  const _StarsCard({required this.stars, required this.levelLabel});
+  const _StarsCard({
+    required this.stars,
+    required this.levelLabel,
+    required this.sceneTheme,
+    required this.familyColors,
+  });
 
   final int stars;
   final String levelLabel;
+  final ArenaSceneTheme sceneTheme;
+  final List<Color> familyColors;
 
   @override
   Widget build(BuildContext context) {
@@ -392,11 +469,11 @@ class _StarsCard extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            AppTheme.gold.withValues(alpha: 0.14),
-            Colors.white.withValues(alpha: 0.03),
+            familyColors[1].withValues(alpha: 0.14),
+            sceneTheme.backgroundBottom.withValues(alpha: 0.26),
           ],
         ),
-        border: Border.all(color: AppTheme.gold.withValues(alpha: 0.18)),
+        border: Border.all(color: familyColors[1].withValues(alpha: 0.18)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -455,8 +532,8 @@ class _StarsCard extends StatelessWidget {
                             size: 29,
                             color: earned
                                 ? Color.lerp(
-                                    AppTheme.warning,
-                                    AppTheme.gold,
+                                    familyColors[0],
+                                    familyColors[1],
                                     value,
                                   )
                                 : Colors.white.withValues(alpha: 0.34),
@@ -474,7 +551,7 @@ class _StarsCard extends StatelessWidget {
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w800,
-              color: AppTheme.gold,
+              color: familyColors[1],
             ),
           ),
           const SizedBox(height: 2),

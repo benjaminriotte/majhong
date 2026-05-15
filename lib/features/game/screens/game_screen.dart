@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../core/widgets/arena_shell.dart';
 import '../controllers/game_controller.dart';
+import '../models/board_arena_family.dart';
 import '../widgets/board_view.dart';
 import '../widgets/hud_bar.dart';
 import 'home_screen.dart';
@@ -20,6 +21,9 @@ class GameScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Consumer<GameController>(
       builder: (context, controller, _) {
+        final family = BoardArenaFamilyCatalog.byArenaId(
+          controller.selectedBoardArena.id,
+        );
         if (controller.lastSession != null &&
             !controller.isRunning &&
             !controller.isCountdown) {
@@ -33,6 +37,7 @@ class GameScreen extends StatelessWidget {
 
         return Scaffold(
           body: ArenaShell(
+            sceneTheme: family?.sceneTheme ?? ArenaShell.defaultSceneTheme,
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -55,6 +60,14 @@ class GameScreen extends StatelessWidget {
                             targetProgress: controller.targetProgress,
                             pressureLabel: controller.pressureLabel,
                             focusHint: controller.focusHint,
+                            sceneTheme:
+                                family?.sceneTheme ??
+                                ArenaShell.defaultSceneTheme,
+                            familyColors: family?.colors ?? const <Color>[
+                              AppTheme.accent,
+                              AppTheme.gold,
+                              AppTheme.highlight,
+                            ],
                           ),
                         ),
                         const SizedBox(height: 10),
