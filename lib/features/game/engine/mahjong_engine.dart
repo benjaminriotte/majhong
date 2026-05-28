@@ -8,14 +8,37 @@ class MahjongEngine {
 
   final MoveValidator _validator;
 
-  bool isFree(TileModel tile, BoardModel board) =>
-      _validator.isTileFree(tile, board);
+  bool isFree(
+    TileModel tile,
+    BoardModel board, {
+    TileModel? ignoringLateralBlocker,
+  }) => _validator.isTileFree(
+    tile,
+    board,
+    ignoringLateralBlocker: ignoringLateralBlocker,
+  );
 
-  bool canMatch(TileModel a, TileModel b, BoardModel board) =>
-      _validator.isValidPair(a, b, board);
+  bool canMatch(
+    TileModel a,
+    TileModel b,
+    BoardModel board, {
+    bool allowSideReleaseBetweenPair = false,
+  }) => _validator.isValidPair(
+    a,
+    b,
+    board,
+    allowSideReleaseBetweenPair: allowSideReleaseBetweenPair,
+  );
 
   List<List<TileModel>> availablePairs(BoardModel board) =>
       _validator.availablePairs(board);
+
+  bool matchesSymbols(TileModel a, TileModel b) {
+    if (a.symbol == b.symbol) {
+      return true;
+    }
+    return _matchGroup(a.symbol) == _matchGroup(b.symbol);
+  }
 
   BoardModel removePair(BoardModel board, TileModel a, TileModel b) {
     final updated = board.tiles
@@ -37,5 +60,15 @@ class MahjongEngine {
       }
     }
     return null;
+  }
+
+  String _matchGroup(String symbol) {
+    if (symbol.startsWith('F')) {
+      return 'FLOWER';
+    }
+    if (symbol.startsWith('S')) {
+      return 'SEASON';
+    }
+    return symbol;
   }
 }

@@ -16,6 +16,7 @@ class TileWidget extends StatefulWidget {
     required this.onTap,
     required this.isFinalWindow,
     required this.revealIndex,
+    required this.entryFromLeft,
     this.removingPairIndex,
   });
 
@@ -27,6 +28,7 @@ class TileWidget extends StatefulWidget {
   final bool hasError;
   final bool isFinalWindow;
   final int revealIndex;
+  final bool entryFromLeft;
   final int? removingPairIndex;
   final VoidCallback onTap;
 
@@ -38,10 +40,8 @@ class _TileWidgetState extends State<TileWidget> with TickerProviderStateMixin {
   AnimationController? _hintPulseController;
   AnimationController? _hintArrivalController;
   AnimationController? _removalController;
-  AnimationController? _revealController;
-  Curve? _revealCurve;
 
-  void _ensureControllers() {
+  void _ensureHintControllers() {
     _hintPulseController ??= AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 3600),
@@ -50,40 +50,34 @@ class _TileWidgetState extends State<TileWidget> with TickerProviderStateMixin {
       vsync: this,
       duration: const Duration(milliseconds: 650),
     );
+  }
+
+  void _ensureRemovalController() {
     _removalController ??= AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 700),
-    );
-    _revealController ??= AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 860),
-    );
-    _revealCurve ??= Interval(
-      ((widget.revealIndex * 24) / 860).clamp(0.0, 0.5),
-      1.0,
-      curve: Curves.easeOutCubic,
     );
   }
 
   @override
   void initState() {
     super.initState();
-    _ensureControllers();
     if (widget.isHinted) {
+      _ensureHintControllers();
       _hintArrivalController!.forward(from: 0);
       _hintPulseController!.repeat();
     }
     if (widget.isRemoving) {
+      _ensureRemovalController();
       _removalController!.forward(from: 0);
     }
-    _revealController!.forward(from: 0);
   }
 
   @override
   void didUpdateWidget(covariant TileWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _ensureControllers();
     if (widget.isHinted && !oldWidget.isHinted) {
+      _ensureHintControllers();
       _hintArrivalController!.forward(from: 0);
       _hintPulseController!
         ..value = 0
@@ -97,6 +91,7 @@ class _TileWidgetState extends State<TileWidget> with TickerProviderStateMixin {
         ..value = 0;
     }
     if (widget.isRemoving && !oldWidget.isRemoving) {
+      _ensureRemovalController();
       _removalController!.forward(from: 0);
     } else if (!widget.isRemoving && oldWidget.isRemoving) {
       _removalController!
@@ -110,13 +105,11 @@ class _TileWidgetState extends State<TileWidget> with TickerProviderStateMixin {
     _hintArrivalController?.dispose();
     _hintPulseController?.dispose();
     _removalController?.dispose();
-    _revealController?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    _ensureControllers();
     final tile = widget.tile;
     final isHinted = widget.isHinted;
     final isSelected = widget.isSelected;
@@ -130,42 +123,36 @@ class _TileWidgetState extends State<TileWidget> with TickerProviderStateMixin {
     final layerFactor = (tile.layer.clamp(0, 4)) / 4.0;
     final shimmerWindowStart = 0.62 + ((tileVariance + 0.5) * 0.1);
     const shimmerWindowLength = 0.16;
+    final mergedAnimations = Listenable.merge([
+      if (_hintPulseController != null) _hintPulseController!,
+      if (_hintArrivalController != null) _hintArrivalController!,
+      if (_removalController != null) _removalController!,
+    ]);
     return AnimatedBuilder(
-      animation: Listenable.merge([
-        _hintPulseController!,
-        _hintArrivalController!,
-        _removalController!,
-        _revealController!,
-      ]),
+      animation: mergedAnimations,
       builder: (context, child) {
-        final revealProgress = _revealCurve!.transform(
-          _revealController!.value,
-        );
-        final revealDrop = 1 - revealProgress;
-        final settleProgress = Curves.easeOut.transform(
-          ((revealProgress - 0.82) / 0.18).clamp(0.0, 1.0),
-        );
-        final phase = _hintPulseController!.value * math.pi * 2.0;
+        const revealOpacity = 1.0;
+        final phase = (_hintPulseController?.value ?? 0.0) * math.pi * 2.0;
         final hintPulse = 0.5 - (math.cos(phase) * 0.5);
         final driftWave = math.sin(phase - (math.pi * 0.18));
         final tiltWave = math.sin(phase - (math.pi * 0.08));
         final arrivalCurve = Curves.easeOutCubic.transform(
-          _hintArrivalController!.value,
+          _hintArrivalController?.value ?? 0.0,
         );
         final arrivalPresence = 1.0 - arrivalCurve;
         final shimmerProgress = isHinted
             ? _shimmerProgress(
-                _hintPulseController!.value,
+                _hintPulseController?.value ?? 0.0,
                 shimmerWindowStart,
                 shimmerWindowLength,
               )
             : 0.0;
         final arrivalShimmerProgress = isHinted
             ? Curves.easeInOutCubic.transform(
-                _hintArrivalController!.value.clamp(0.0, 1.0),
+                (_hintArrivalController?.value ?? 0.0).clamp(0.0, 1.0),
               )
             : 0.0;
-        final removalTimeline = _removalController!.value;
+        final removalTimeline = _removalController?.value ?? 0.0;
         final removalProgress = Curves.easeInOutCubic.transform(
           (removalTimeline / 0.26).clamp(0.0, 1.0),
         );
@@ -183,7 +170,7 @@ class _TileWidgetState extends State<TileWidget> with TickerProviderStateMixin {
             ? -10.0
             : isHinted
             ? -1.2 - (hintPulse * 2.8) - (arrivalPresence * 4.8)
-            : (revealDrop * 16.0) - (settleProgress * 2.0);
+            : (1 - revealOpacity) * 9.0;
         final removalDriftX = isRemoving
             ? ((removalPairIndex == 0 ? 1.0 : -1.0) *
                   (1 - removalProgress) *
@@ -257,8 +244,6 @@ class _TileWidgetState extends State<TileWidget> with TickerProviderStateMixin {
               ? 1.04 + (0.035 * (1 - removalProgress)) + (contactPulse * 0.085)
               : isHinted
               ? 1.008 + (hintPulse * 0.022) + (arrivalPresence * 0.022)
-              : revealProgress < 1
-              ? 0.965 + (revealProgress * 0.045) - (settleProgress * 0.01)
               : isSelected
               ? 1.03
               : 1,
@@ -269,62 +254,67 @@ class _TileWidgetState extends State<TileWidget> with TickerProviderStateMixin {
                       Curves.easeInOutCubic.transform(
                         ((removalTimeline - 0.42) / 0.58).clamp(0.0, 1.0),
                       ))
-                : 1,
-            child: Transform.translate(
-              offset: Offset(driftX, lift),
-              child: Transform.rotate(
-                angle: tilt,
-                alignment: const Alignment(0, 0.86),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final depthX = (constraints.maxWidth * 0.082).clamp(
-                      4.2,
-                      6.6,
-                    );
-                    final depthY = (constraints.maxHeight * 0.062).clamp(
-                      4.0,
-                      6.8,
-                    );
-                    final faceInset = (constraints.maxWidth * 0.08).clamp(
-                      4.2,
-                      6.0,
-                    );
-                    final cornerRadius = (constraints.maxWidth * 0.145).clamp(
-                      7.0,
-                      12.0,
-                    );
+                : revealOpacity,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: widget.entryFromLeft ? -26.0 : 26.0, end: 0),
+              duration: const Duration(milliseconds: 340),
+              curve: Curves.easeOutCubic,
+              builder: (context, entryDx, child) {
+                return Transform.translate(
+                  offset: Offset(driftX + entryDx, lift),
+                  child: Transform.rotate(
+                    angle: tilt,
+                    alignment: const Alignment(0, 0.86),
+                    child: child,
+                  ),
+                );
+              },
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final depthX = (constraints.maxWidth * 0.082).clamp(4.2, 6.6);
+                  final depthY = (constraints.maxHeight * 0.062).clamp(
+                    4.0,
+                    6.8,
+                  );
+                  final faceInset = (constraints.maxWidth * 0.08).clamp(
+                    4.2,
+                    6.0,
+                  );
+                  final cornerRadius = (constraints.maxWidth * 0.145).clamp(
+                    7.0,
+                    12.0,
+                  );
 
-                    return InkWell(
-                      borderRadius: BorderRadius.circular(cornerRadius),
-                      onTap: widget.onTap,
-                      child: draw3dTile(
-                        constraints: constraints,
-                        face: face,
-                        isMuted: isMuted,
-                        contactPulse: contactPulse,
-                        glowColor: glowColor,
-                        topColors: topColors,
-                        backPlateColors: backPlateColors,
-                        liseretColor: liseretColor,
-                        separatorColor: separatorColor,
-                        depthX: depthX,
-                        depthY: depthY,
-                        faceInset: faceInset,
-                        cornerRadius: cornerRadius,
-                        isHinted: isHinted,
-                        hintPulse: hintPulse,
-                        shimmerProgress: math.max(
-                          shimmerProgress,
-                          arrivalShimmerProgress,
-                        ),
-                        isSelected: isSelected,
-                        isEmphasized: isSelected || isHinted,
-                        layerFactor: layerFactor,
-                        tileVariance: tileVariance,
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(cornerRadius),
+                    onTap: widget.onTap,
+                    child: draw3dTile(
+                      constraints: constraints,
+                      face: face,
+                      isMuted: isMuted,
+                      contactPulse: contactPulse,
+                      glowColor: glowColor,
+                      topColors: topColors,
+                      backPlateColors: backPlateColors,
+                      liseretColor: liseretColor,
+                      separatorColor: separatorColor,
+                      depthX: depthX,
+                      depthY: depthY,
+                      faceInset: faceInset,
+                      cornerRadius: cornerRadius,
+                      isHinted: isHinted,
+                      hintPulse: hintPulse,
+                      shimmerProgress: math.max(
+                        shimmerProgress,
+                        arrivalShimmerProgress,
                       ),
-                    );
-                  },
-                ),
+                      isSelected: isSelected,
+                      isEmphasized: isSelected || isHinted,
+                      layerFactor: layerFactor,
+                      tileVariance: tileVariance,
+                    ),
+                  );
+                },
               ),
             ),
           ),

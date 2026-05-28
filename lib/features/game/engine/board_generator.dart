@@ -5,6 +5,11 @@ import '../models/tile_model.dart';
 import 'move_validator.dart';
 
 class BoardGenerator {
+  static const int _minimumInitialFreeTiles = 8;
+  static const int _minimumInitialAvailablePairs = 4;
+  static const int _minimumSustainedPairs = 2;
+  static const int _qualitySimulationSteps = 6;
+
   BoardGenerator({MoveValidator? validator, Random? random})
     : _validator = validator ?? MoveValidator(),
       _random = random ?? Random();
@@ -800,6 +805,24 @@ class BoardGenerator {
         .toList(growable: false);
   }
 
+  static int previewTileCountForTemplates(List<String> templateIds) {
+    final templates = templateIds.isEmpty
+        ? _templates.take(1).toList(growable: false)
+        : templateIds
+              .map(_resolveTemplate)
+              .whereType<_BoardTemplate>()
+              .toList(growable: false);
+    if (templates.isEmpty) {
+      return 0;
+    }
+
+    return _slotsForTemplate(
+      templates.first,
+      random: Random(0),
+      preview: true,
+    ).length;
+  }
+
   BoardModel generate({
     required int rows,
     required int columns,
@@ -816,18 +839,48 @@ class BoardGenerator {
         ? _templates
         : preferredTemplates;
 
-    for (var attempt = 0; attempt < templates.length * 10; attempt++) {
-      final template = templates[_random.nextInt(templates.length)];
-      final slots = _slotsForTemplate(template, random: _random);
-      final board = _tryGenerateBoard(
-        template: template,
-        slots: slots,
-        nearMissIntensity: nearMissIntensity,
-      );
-      if (board != null) {
-        return board;
+    final qualityTargets = <_BoardQualityTarget?>[
+      const _BoardQualityTarget(
+        minimumInitialFreeTiles: _minimumInitialFreeTiles,
+        minimumInitialAvailablePairs: _minimumInitialAvailablePairs,
+        minimumSustainedPairs: _minimumSustainedPairs,
+        simulationSteps: _qualitySimulationSteps,
+      ),
+      const _BoardQualityTarget(
+        minimumInitialFreeTiles: 6,
+        minimumInitialAvailablePairs: 3,
+        minimumSustainedPairs: 2,
+        simulationSteps: 4,
+      ),
+      const _BoardQualityTarget(
+        minimumInitialFreeTiles: 4,
+        minimumInitialAvailablePairs: 2,
+        minimumSustainedPairs: 1,
+        simulationSteps: 2,
+      ),
+      null,
+    ];
+
+    for (final qualityTarget in qualityTargets) {
+      for (
+        var attempt = 0;
+        attempt < max(12, templates.length * 4);
+        attempt++
+      ) {
+        final template = templates[_random.nextInt(templates.length)];
+        final slots = _slotsForTemplate(template, random: _random);
+        final board = _tryGenerateBoard(
+          template: template,
+          slots: slots,
+          nearMissIntensity: nearMissIntensity,
+          qualityTarget: qualityTarget,
+        );
+        if (board != null) {
+          return board;
+        }
       }
     }
+
     throw StateError('Board generation failed after multiple attempts.');
   }
 
@@ -835,6 +888,7 @@ class BoardGenerator {
     required _BoardTemplate template,
     required List<_BoardSlot> slots,
     required double nearMissIntensity,
+    required _BoardQualityTarget? qualityTarget,
   }) {
     if (slots.length.isOdd) {
       return null;
@@ -934,11 +988,15 @@ class BoardGenerator {
       );
     }
 
-    return BoardModel(
+    final generatedBoard = BoardModel(
       rows: template.rows,
       columns: template.columns,
       tiles: tiles,
     );
+
+    return _meetsBoardQuality(generatedBoard, qualityTarget: qualityTarget)
+        ? generatedBoard
+        : null;
   }
 
   List<_TilePairFace> _buildStandardPairs() {
@@ -990,6 +1048,77 @@ class BoardGenerator {
       }
     }
     return candidate;
+  }
+
+  bool _meetsBoardQuality(
+    BoardModel board, {
+    required _BoardQualityTarget? qualityTarget,
+  }) {
+    if (qualityTarget == null) {
+      return true;
+    }
+
+    final initialFreeTiles = board.activeTiles
+        .where((tile) => _validator.isTileFree(tile, board))
+        .length;
+    final initialPairs = _validator.availablePairs(board);
+
+    if (initialFreeTiles < qualityTarget.minimumInitialFreeTiles ||
+        initialPairs.length < qualityTarget.minimumInitialAvailablePairs) {
+      return false;
+    }
+
+    var simulated = board;
+    final maxSteps = min(
+      qualityTarget.simulationSteps,
+      simulated.activeTiles.length ~/ 2,
+    );
+    for (var step = 0; step < maxSteps; step++) {
+      final availablePairs = _validator.availablePairs(simulated);
+      if (availablePairs.length < qualityTarget.minimumSustainedPairs) {
+        return false;
+      }
+
+      final chosenPair = _selectBestPairForQuality(simulated, availablePairs);
+      simulated = _removePair(simulated, chosenPair[0], chosenPair[1]);
+    }
+
+    return true;
+  }
+
+  List<TileModel> _selectBestPairForQuality(
+    BoardModel board,
+    List<List<TileModel>> availablePairs,
+  ) {
+    List<TileModel>? bestPair;
+    var bestScore = -1;
+
+    for (final pair in availablePairs) {
+      final simulated = _removePair(board, pair[0], pair[1]);
+      final futurePairs = _validator.availablePairs(simulated).length;
+      final futureFreeTiles = simulated.activeTiles
+          .where((tile) => _validator.isTileFree(tile, simulated))
+          .length;
+      final score = (futurePairs * 10) + futureFreeTiles;
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestPair = pair;
+      }
+    }
+
+    return bestPair ?? availablePairs.first;
+  }
+
+  BoardModel _removePair(BoardModel board, TileModel a, TileModel b) {
+    final updatedTiles = board.tiles
+        .map(
+          (tile) => tile.id == a.id || tile.id == b.id
+              ? tile.copyWith(isRemoved: true)
+              : tile,
+        )
+        .toList(growable: false);
+    return board.copyWith(tiles: updatedTiles);
   }
 
   static List<_BoardSlot> _slotsForTemplate(
@@ -1078,7 +1207,8 @@ class BoardGenerator {
     required List<String> baseMask,
   }) {
     final height = baseMask.length + 2;
-    final width = baseMask.fold<int>(0, (value, row) => max(value, row.length)) + 2;
+    final width =
+        baseMask.fold<int>(0, (value, row) => max(value, row.length)) + 2;
     final grid = List<List<bool>>.generate(
       height,
       (_) => List<bool>.filled(width, false),
@@ -1131,11 +1261,7 @@ class BoardGenerator {
       columnSelector: (seed >> 21) % 5,
     );
 
-    _trimCorner(
-      grid,
-      top: (seed & 1) == 0,
-      left: ((seed >> 1) & 1) == 0,
-    );
+    _trimCorner(grid, top: (seed & 1) == 0, left: ((seed >> 1) & 1) == 0);
     _trimCorner(
       grid,
       top: ((seed >> 2) & 1) == 0,
@@ -1223,7 +1349,9 @@ class BoardGenerator {
         } else {
           final sourceColumn = _rightmostOccupiedColumn(grid, row);
           if (sourceColumn != null && sourceColumn < width - 1) {
-            final start = preferOuter ? sourceColumn + 1 : min(width - 1, sourceColumn + 1);
+            final start = preferOuter
+                ? sourceColumn + 1
+                : min(width - 1, sourceColumn + 1);
             for (var column = start; column < width; column++) {
               grid[row][column] = true;
             }
@@ -1353,15 +1481,20 @@ class BoardGenerator {
     final height = grid.length;
     final width = grid.first.length;
     final targetRow = 1 + (((max(1, height - 3)) * (rowSelector / 4)).round());
-    final targetColumn = 1 + (((max(1, width - 3)) * (columnSelector / 4)).round());
+    final targetColumn =
+        1 + (((max(1, width - 3)) * (columnSelector / 4)).round());
 
     for (var radius = 0; radius < max(height, width); radius++) {
-      for (var row = max(1, targetRow - radius);
-          row <= min(height - 2, targetRow + radius);
-          row++) {
-        for (var column = max(1, targetColumn - radius);
-            column <= min(width - 2, targetColumn + radius);
-            column++) {
+      for (
+        var row = max(1, targetRow - radius);
+        row <= min(height - 2, targetRow + radius);
+        row++
+      ) {
+        for (
+          var column = max(1, targetColumn - radius);
+          column <= min(width - 2, targetColumn + radius);
+          column++
+        ) {
           if (!grid[row][column]) {
             continue;
           }
@@ -1375,7 +1508,11 @@ class BoardGenerator {
     }
   }
 
-  static int _orthogonalNeighborCount(List<List<bool>> grid, int row, int column) {
+  static int _orthogonalNeighborCount(
+    List<List<bool>> grid,
+    int row,
+    int column,
+  ) {
     var count = 0;
     for (final (rowOffset, columnOffset) in const [
       (-1, 0),
@@ -1585,17 +1722,30 @@ class BoardGenerator {
       for (final cell in cells)
         _BoardSlot(row: cell.row * 2, column: cell.column * 2, layer: 0),
       for (final cell in cells)
-        if (layer1.contains(cell.key))
-          _BoardSlot(row: cell.row * 2, column: cell.column * 2, layer: 1),
+        if (layer1.contains(cell.key)) _layerSlot(cell, layer: 1),
       for (final cell in cells)
-        if (layer2.contains(cell.key))
-          _BoardSlot(row: cell.row * 2, column: cell.column * 2, layer: 2),
+        if (layer2.contains(cell.key)) _layerSlot(cell, layer: 2),
       for (final cell in cells)
-        if (layer3.contains(cell.key))
-          _BoardSlot(row: cell.row * 2, column: cell.column * 2, layer: 3),
+        if (layer3.contains(cell.key)) _layerSlot(cell, layer: 3),
     ];
 
     return slots;
+  }
+
+  static _BoardSlot _layerSlot(_MaskCell cell, {required int layer}) {
+    final row = cell.row * 2;
+    final column = cell.column * 2;
+    final (rowOffset, columnOffset) = switch (layer % 4) {
+      1 => (1, 1),
+      2 => (-1, 1),
+      3 => (1, -1),
+      _ => (-1, -1),
+    };
+    return _BoardSlot(
+      row: row + rowOffset,
+      column: column + columnOffset,
+      layer: layer,
+    );
   }
 
   static Set<String> _selectLayerCells(
@@ -1881,6 +2031,20 @@ class _CellMetrics {
       (hotspot * 0.42) -
       (opennessPenalty * 0.14) +
       randomJitter;
+}
+
+class _BoardQualityTarget {
+  const _BoardQualityTarget({
+    required this.minimumInitialFreeTiles,
+    required this.minimumInitialAvailablePairs,
+    required this.minimumSustainedPairs,
+    required this.simulationSteps,
+  });
+
+  final int minimumInitialFreeTiles;
+  final int minimumInitialAvailablePairs;
+  final int minimumSustainedPairs;
+  final int simulationSteps;
 }
 
 enum _ReliefProfile { centralPeak, twinTowers, terraced, bridge, crown }

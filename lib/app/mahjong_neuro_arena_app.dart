@@ -11,6 +11,7 @@ import '../features/progression/controllers/player_progress_controller.dart';
 import '../features/progression/screens/progression_screen.dart';
 import '../features/settings/controllers/settings_controller.dart';
 import '../features/settings/screens/settings_screen.dart';
+import '../services/audio_service.dart';
 import '../theme/app_theme.dart';
 
 class MahjongNeuroArenaApp extends StatelessWidget {
@@ -25,25 +26,32 @@ class MahjongNeuroArenaApp extends StatelessWidget {
         ),
         ChangeNotifierProvider(create: (_) => SettingsController()..load()),
         Provider(create: (_) => FakeLeaderboardManager()),
-        ChangeNotifierProxyProvider3<
+        ChangeNotifierProxyProvider<SettingsController, AudioService>(
+          create: (_) => AudioService()..init(),
+          update: (_, settings, controller) =>
+              controller!..bindSettings(settings),
+        ),
+        ChangeNotifierProxyProvider4<
           PlayerProgressController,
           SettingsController,
           FakeLeaderboardManager,
+          AudioService,
           GameController
         >(
           create: (context) => GameController(
             progressController: context.read<PlayerProgressController>(),
             settingsController: context.read<SettingsController>(),
             leaderboardManager: context.read<FakeLeaderboardManager>(),
+            audioController: context.read<AudioService>(),
           ),
           update:
-              (context, progress, settings, leaderboard, controller) =>
-                  controller!
-            ..bind(
-              progressController: progress,
-              settingsController: settings,
-              leaderboardManager: leaderboard,
-            ),
+              (context, progress, settings, leaderboard, audio, controller) =>
+                  controller!..bind(
+                    progressController: progress,
+                    settingsController: settings,
+                    leaderboardManager: leaderboard,
+                    audioController: audio,
+                  ),
         ),
       ],
       child: MaterialApp(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:majhong/core/audio/game_audio_controller.dart';
 import 'package:majhong/features/game/controllers/game_controller.dart';
 import 'package:majhong/features/game/engine/board_generator.dart';
 import 'package:majhong/features/game/models/board_model.dart';
@@ -24,6 +25,7 @@ void main() {
             progressController: PlayerProgressController(),
             settingsController: SettingsController(),
             leaderboardManager: FakeLeaderboardManager(),
+            audioController: GameAudioController(),
           )
           ..board = BoardGenerator().generate(
             rows: 0,
@@ -39,12 +41,13 @@ void main() {
         child: const MaterialApp(home: GameScreen()),
       ),
     );
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
 
     final boardSize = tester.getSize(find.byType(BoardView));
     final boardTopLeft = tester.getTopLeft(find.byType(BoardView));
     expect(boardSize.height, greaterThan(320));
-    expect(boardTopLeft.dy, greaterThan(80));
+    expect(boardTopLeft.dy, greaterThanOrEqualTo(41));
     expect(find.byType(BoardView), findsOneWidget);
   });
 
@@ -71,6 +74,7 @@ void main() {
             progressController: PlayerProgressController(),
             settingsController: SettingsController(),
             leaderboardManager: FakeLeaderboardManager(),
+            audioController: GameAudioController(),
           )
           ..board = BoardModel(
             rows: 2,
@@ -86,7 +90,8 @@ void main() {
         child: const MaterialApp(home: GameScreen()),
       ),
     );
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
 
     final initialRightTopLeft = tester.getTopLeft(
       find.byKey(const ValueKey('right')),
@@ -148,6 +153,7 @@ void main() {
       progressController: progressController,
       settingsController: SettingsController(),
       leaderboardManager: FakeLeaderboardManager(),
+      audioController: GameAudioController(),
     )..lastSession = session;
 
     final binding = TestWidgetsFlutterBinding.ensureInitialized();

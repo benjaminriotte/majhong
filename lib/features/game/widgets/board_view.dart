@@ -7,9 +7,15 @@ import '../models/tile_model.dart';
 import 'tile_widget.dart';
 
 class BoardView extends StatelessWidget {
-  const BoardView({super.key, required this.controller});
+  const BoardView({super.key, required this.controller, this.visibleTileCount});
+
+  static const _horizontalStrideFactor = 0.918;
+  static const _verticalStrideFactor = 0.938;
+  static const _boardHorizontalPadding = 0.0;
+  static const _boardVerticalPadding = 2.0;
 
   final GameController controller;
+  final int? visibleTileCount;
 
   @override
   Widget build(BuildContext context) {
@@ -20,9 +26,17 @@ class BoardView extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        const depthShiftX = 2.4;
-        const depthShiftY = 2.2;
+        const depthShiftX = 0.0;
+        const depthShiftY = 0.0;
         const tileAspectRatio = 1.5;
+        final availableWidth = math.max(
+          1.0,
+          constraints.maxWidth - (_boardHorizontalPadding * 2),
+        );
+        final availableHeight = math.max(
+          1.0,
+          constraints.maxHeight - (_boardVerticalPadding * 2),
+        );
 
         final layoutTiles = board.tiles.toList(growable: false)
           ..sort((a, b) {
@@ -48,17 +62,30 @@ class BoardView extends StatelessWidget {
             }
             return a.column.compareTo(b.column);
           });
+        final clampedVisibleTileCount = visibleTileCount == null
+            ? sortedTiles.length
+            : visibleTileCount!.clamp(0, sortedTiles.length);
+        final visibleTileIds = sortedTiles
+            .take(clampedVisibleTileCount)
+            .map((tile) => tile.id)
+            .toSet();
         final removingPairs = controller.removingPairs
             .map(
               (pairIds) => sortedTiles
-                  .where((candidate) => pairIds.contains(candidate.id))
+                  .where(
+                    (candidate) =>
+                        pairIds.contains(candidate.id) &&
+                        visibleTileIds.contains(candidate.id),
+                  )
                   .toList(growable: false),
             )
             .where((pair) => pair.length == 2)
             .toList(growable: false);
         final restingTiles = sortedTiles
             .where(
-              (candidate) => !controller.removingTileIds.contains(candidate.id),
+              (candidate) =>
+                  visibleTileIds.contains(candidate.id) &&
+                  !controller.removingTileIds.contains(candidate.id),
             )
             .toList(growable: false);
 
@@ -69,25 +96,48 @@ class BoardView extends StatelessWidget {
         );
 
         final maxTileWidth =
-            (constraints.maxWidth - 1 - (board.maxLayer * depthShiftX)) /
+            (availableWidth - 1 - (board.maxLayer * depthShiftX)) /
             unitMetrics.widthUnits;
         final maxTileHeight =
-            (constraints.maxHeight - 1 - (board.maxLayer * depthShiftY)) /
+            (availableHeight - 1 - (board.maxLayer * depthShiftY)) /
             unitMetrics.heightUnits;
-        final tileWidth = math.min(maxTileWidth, maxTileHeight);
-
-        final boardMetrics = _measureBoard(
+        var tileWidth = math.min(maxTileWidth, maxTileHeight);
+        var boardMetrics = _measureBoard(
           tiles: layoutTiles,
           tileWidth: tileWidth,
           tileHeight: tileWidth * tileAspectRatio,
           depthShiftX: depthShiftX,
           depthShiftY: depthShiftY,
-          viewportWidth: constraints.maxWidth - 1,
-          viewportHeight: constraints.maxHeight - 1,
+          viewportWidth: availableWidth - 1,
+          viewportHeight: availableHeight - 1,
+        );
+        final actualBoardSize = _measureBoardSize(
+          tiles: layoutTiles,
+          tileWidth: tileWidth,
+          tileHeight: tileWidth * tileAspectRatio,
+          depthShiftX: depthShiftX,
+          depthShiftY: depthShiftY,
+        );
+        final widthScale = (availableWidth - 4) / actualBoardSize.width;
+        final heightScale = (availableHeight - 4) / actualBoardSize.height;
+
+        // Favor width, but keep a stricter vertical fit so edge tiles stay visible.
+        tileWidth *= math.min(widthScale * 1.02, heightScale * 1.0);
+        boardMetrics = _measureBoard(
+          tiles: layoutTiles,
+          tileWidth: tileWidth,
+          tileHeight: tileWidth * tileAspectRatio,
+          depthShiftX: depthShiftX,
+          depthShiftY: depthShiftY,
+          viewportWidth: availableWidth - 1,
+          viewportHeight: availableHeight - 1,
         );
 
         return Padding(
-          padding: EdgeInsets.zero,
+          padding: const EdgeInsets.symmetric(
+            horizontal: _boardHorizontalPadding,
+            vertical: _boardVerticalPadding,
+          ),
           child: Stack(
             children: [
               Positioned.fill(
@@ -106,6 +156,8 @@ class BoardView extends StatelessWidget {
                   viewportHeight: constraints.maxHeight,
                   removingPairs: removingPairs,
                   revealIndex: sortedTiles.indexOf(tile),
+                  entryFromLeft:
+                      tile.column <= ((board.minColumn + board.maxColumn) / 2),
                 ),
               for (final removingPair in removingPairs)
                 for (final tile in removingPair)
@@ -121,6 +173,9 @@ class BoardView extends StatelessWidget {
                     viewportHeight: constraints.maxHeight,
                     removingPairs: removingPairs,
                     revealIndex: sortedTiles.indexOf(tile),
+                    entryFromLeft:
+                        tile.column <=
+                        ((board.minColumn + board.maxColumn) / 2),
                   ),
             ],
           ),
@@ -141,13 +196,14 @@ class BoardView extends StatelessWidget {
     required double viewportHeight,
     required List<List<TileModel>> removingPairs,
     required int revealIndex,
+    required bool entryFromLeft,
   }) {
-    final faceWidth = tileWidth - _faceDepthX(tileWidth);
-    final faceHeight = tileHeight - _faceDepthY(tileHeight);
+    final strideX = _tileStrideX(tileWidth);
+    final strideY = _tileStrideY(tileHeight);
     final baseTop =
-        (tile.row / 2) * faceHeight - tile.layer * depthShiftY + offsetY;
+        (tile.row / 2) * strideY - tile.layer * depthShiftY + offsetY;
     final baseLeft =
-        (tile.column / 2) * faceWidth + tile.layer * depthShiftX + offsetX;
+        (tile.column / 2) * strideX + tile.layer * depthShiftX + offsetX;
     final removalBatchIndex = removingPairs.indexWhere(
       (pair) => pair.any((candidate) => candidate.id == tile.id),
     );
@@ -164,7 +220,7 @@ class BoardView extends StatelessWidget {
             pairIndex: _pairVisualIndex(
               removingPair: removingPair,
               tileId: tile.id,
-              faceWidth: faceWidth,
+              strideX: strideX,
               depthShiftX: depthShiftX,
               offsetX: offsetX,
             ),
@@ -198,12 +254,13 @@ class BoardView extends StatelessWidget {
             : _pairVisualIndex(
                 removingPair: removingPair,
                 tileId: tile.id,
-                faceWidth: faceWidth,
+                strideX: strideX,
                 depthShiftX: depthShiftX,
                 offsetX: offsetX,
               ),
         hasError: controller.lastErrorTileId == tile.id,
         isFinalWindow: controller.isFinalWindow,
+        entryFromLeft: entryFromLeft,
         onTap: () => controller.onTileTapped(tile.id),
       ),
     );
@@ -212,16 +269,16 @@ class BoardView extends StatelessWidget {
   int _pairVisualIndex({
     required List<TileModel> removingPair,
     required String tileId,
-    required double faceWidth,
+    required double strideX,
     required double depthShiftX,
     required double offsetX,
   }) {
     final ordered = removingPair.toList(growable: false)
       ..sort((a, b) {
         final leftA =
-            (a.column / 2) * faceWidth + a.layer * depthShiftX + offsetX;
+            (a.column / 2) * strideX + a.layer * depthShiftX + offsetX;
         final leftB =
-            (b.column / 2) * faceWidth + b.layer * depthShiftX + offsetX;
+            (b.column / 2) * strideX + b.layer * depthShiftX + offsetX;
         return leftA.compareTo(leftB);
       });
     return ordered.indexWhere((tile) => tile.id == tileId);
@@ -271,12 +328,12 @@ class BoardView extends StatelessWidget {
     var maxRight = double.negativeInfinity;
     var maxBottom = double.negativeInfinity;
 
-    final faceWidth = tileWidth - _faceDepthX(tileWidth);
-    final faceHeight = tileHeight - _faceDepthY(tileHeight);
+    final strideX = _tileStrideX(tileWidth);
+    final strideY = _tileStrideY(tileHeight);
 
     for (final tile in tiles) {
-      final top = (tile.row / 2) * faceHeight - tile.layer * depthShiftY;
-      final left = (tile.column / 2) * faceWidth + tile.layer * depthShiftX;
+      final top = (tile.row / 2) * strideY - tile.layer * depthShiftY;
+      final left = (tile.column / 2) * strideX + tile.layer * depthShiftX;
       minLeft = math.min(minLeft, left);
       minTop = math.min(minTop, top);
       maxRight = math.max(maxRight, left + tileWidth);
@@ -289,6 +346,37 @@ class BoardView extends StatelessWidget {
       offsetX: ((viewportWidth - boardWidth) / 2) - minLeft,
       offsetY: ((viewportHeight - boardHeight) / 2) - minTop,
     );
+  }
+
+  Size _measureBoardSize({
+    required List<TileModel> tiles,
+    required double tileWidth,
+    required double tileHeight,
+    required double depthShiftX,
+    required double depthShiftY,
+  }) {
+    if (tiles.isEmpty) {
+      return const Size(1, 1);
+    }
+
+    var minLeft = double.infinity;
+    var minTop = double.infinity;
+    var maxRight = double.negativeInfinity;
+    var maxBottom = double.negativeInfinity;
+
+    final strideX = _tileStrideX(tileWidth);
+    final strideY = _tileStrideY(tileHeight);
+
+    for (final tile in tiles) {
+      final top = (tile.row / 2) * strideY - tile.layer * depthShiftY;
+      final left = (tile.column / 2) * strideX + tile.layer * depthShiftX;
+      minLeft = math.min(minLeft, left);
+      minTop = math.min(minTop, top);
+      maxRight = math.max(maxRight, left + tileWidth);
+      maxBottom = math.max(maxBottom, top + tileHeight);
+    }
+
+    return Size(maxRight - minLeft, maxBottom - minTop);
   }
 
   _BoardUnitMetrics _measureUnitBoard({
@@ -306,8 +394,9 @@ class BoardView extends StatelessWidget {
     var maxBottom = double.negativeInfinity;
 
     for (final tile in tiles) {
-      final top = (tile.row / 2) * tileAspectRatio;
-      final left = (tile.column / 2) * tileWidthUnits;
+      final top = (tile.row / 2) * (tileAspectRatio * _verticalStrideFactor);
+      final left =
+          (tile.column / 2) * (tileWidthUnits * _horizontalStrideFactor);
       minLeft = math.min(minLeft, left);
       minTop = math.min(minTop, top);
       maxRight = math.max(maxRight, left + 1);
@@ -320,9 +409,14 @@ class BoardView extends StatelessWidget {
     );
   }
 
-  double _faceDepthX(double tileWidth) => (tileWidth * 0.045).clamp(2.5, 4.0);
+  double _tileStrideX(double tileWidth) => tileWidth - _faceDepthX(tileWidth);
 
-  double _faceDepthY(double tileHeight) => (tileHeight * 0.025).clamp(2.0, 3.0);
+  double _tileStrideY(double tileHeight) =>
+      tileHeight - _faceDepthY(tileHeight);
+
+  double _faceDepthX(double tileWidth) => (tileWidth * 0.082).clamp(4.2, 6.6);
+
+  double _faceDepthY(double tileHeight) => (tileHeight * 0.062).clamp(4.0, 6.8);
 }
 
 class _BoardMetrics {

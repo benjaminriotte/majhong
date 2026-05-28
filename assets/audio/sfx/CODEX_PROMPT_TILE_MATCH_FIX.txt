@@ -1,0 +1,19 @@
+Ajoute le son manquant tile_match dans mon système audio Flutter.
+
+Le ZIP contient :
+assets/audio/sfx/tile_match_01.*
+
+À faire :
+1. Copier le fichier dans assets/audio/sfx/
+2. Déclarer assets/audio/sfx/ dans pubspec.yaml si ce n'est pas déjà fait.
+3. Brancher tile_match_01 au moment où deux tuiles sont correctement associées.
+4. Utiliser ce son uniquement pour un vrai match valide, pas pour la simple sélection.
+5. Appliquer :
+   - pitch variation ±3%
+   - volume variation ±5%
+   - cooldown anti-spam 80 à 120 ms
+6. Respecter le volume SFX existant et le mute global.
+7. Aucun crash si le fichier est manquant.
+
+Objectif :
+Le match doit donner une micro récompense premium, douce, cozy et satisfaisante, sans son arcade ni casino.

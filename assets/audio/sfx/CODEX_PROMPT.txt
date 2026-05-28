@@ -1,0 +1,26 @@
+Integrate this premium cozy Mahjong SFX pack into the Flutter game.
+
+Folder:
+assets/audio/sfx/
+
+Implement:
+- random pitch variation ±3%
+- random volume variation ±5%
+- stereo variation
+- cooldown anti spam
+- separate music and sfx volume
+- mute support
+- SharedPreferences persistence
+
+Use:
+tile_select_01.wav for tile selection
+tile_invalid_01.wav for invalid move
+combo_soft_01.wav for combo
+victory_chime_01.wav for victory
+hint_soft_01.wav for hints
+menu_tap_01.wav for small UI interactions
+menu_confirm_01.wav for confirmations
+menu_back_01.wav for navigation back
+
+Goal:
+Premium cozy Mahjong tactile experience.

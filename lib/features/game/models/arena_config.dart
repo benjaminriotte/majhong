@@ -42,7 +42,7 @@ class ArenaCatalog {
   static const ArenaConfig debutant = ArenaConfig(
     id: 'debutant',
     name: 'Debutant',
-    subtitle: '90 s\n4 indices\n3 melanges',
+    subtitle: '3 s / tuile\n4 indices\n3 melanges',
     durationSeconds: 90,
     hintsLeft: 4,
     shufflesLeft: 3,
@@ -53,7 +53,7 @@ class ArenaCatalog {
   static const ArenaConfig standard = ArenaConfig(
     id: 'standard',
     name: 'Standard',
-    subtitle: '60 s\n2 indices\n2 melanges',
+    subtitle: '1,5 s / tuile\n2 indices\n2 melanges',
     durationSeconds: 60,
     hintsLeft: 2,
     shufflesLeft: 2,
@@ -64,7 +64,7 @@ class ArenaCatalog {
   static const ArenaConfig maitre = ArenaConfig(
     id: 'maitre',
     name: 'Maitre',
-    subtitle: '30 s\n0 indice\n1 melange',
+    subtitle: '0,9 s / tuile\n0 indice\n1 melange',
     durationSeconds: 30,
     hintsLeft: 0,
     shufflesLeft: 1,

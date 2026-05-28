@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../theme/app_theme.dart';
 import '../../../core/widgets/arena_shell.dart';
+import '../../../services/audio_service.dart';
 import '../../progression/controllers/player_progress_controller.dart';
 import '../controllers/game_controller.dart';
 import '../models/board_arena_family.dart';
@@ -50,7 +53,12 @@ class BoardFamilyScreen extends StatelessWidget {
               Row(
                 children: [
                   IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: () async {
+                      await context.read<AudioService?>()?.playMenuBack();
+                      if (context.mounted) {
+                        Navigator.of(context).pop();
+                      }
+                    },
                     icon: const Icon(Icons.arrow_back_rounded),
                   ),
                   const SizedBox(width: 4),
@@ -173,13 +181,6 @@ class BoardFamilyScreen extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Text(
-                    '$totalStars / 120 etoiles',
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: AppTheme.textMuted,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
                 ],
               ),
               const SizedBox(height: 10),
@@ -213,15 +214,14 @@ class BoardFamilyScreen extends StatelessWidget {
                             familyColors: family.colors,
                             sceneTheme: family.sceneTheme,
                             onTap: () async {
-                              final controller = context.read<GameController>();
+                              final audio = context.read<AudioService?>();
+                              final controller =
+                                  context.read<GameController>();
+                              final navigator = Navigator.of(context);
+                              await audio?.playMenuConfirm();
                               controller.selectBoardArena(boardArena);
-                              await controller.startNewGame();
-                              if (context.mounted) {
-                                Navigator.pushNamed(
-                                  context,
-                                  GameScreen.routeName,
-                                );
-                              }
+                              unawaited(controller.startNewGame());
+                              navigator.pushNamed(GameScreen.routeName);
                             },
                           ),
                         ),
@@ -269,9 +269,9 @@ class _ChapterStat extends StatelessWidget {
         children: [
           Text(
             label,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: AppTheme.textMuted,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.labelMedium?.copyWith(color: AppTheme.textMuted),
           ),
           const SizedBox(height: 4),
           Text(

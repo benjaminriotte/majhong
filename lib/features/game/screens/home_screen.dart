@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../theme/app_theme.dart';
 import '../../../core/widgets/arena_shell.dart';
+import '../../../services/audio_service.dart';
 import '../../progression/controllers/player_progress_controller.dart';
 import '../../progression/screens/progression_screen.dart';
 import '../../settings/screens/settings_screen.dart';
@@ -70,8 +73,12 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  onPressed: () =>
-                      Navigator.pushNamed(context, SettingsScreen.routeName),
+                  onPressed: () async {
+                    await context.read<AudioService?>()?.playMenuTap();
+                    if (context.mounted) {
+                      Navigator.pushNamed(context, SettingsScreen.routeName);
+                    }
+                  },
                   icon: const Icon(Icons.tune_rounded),
                 ),
               ],
@@ -174,7 +181,7 @@ class HomeScreen extends StatelessWidget {
                           tier: '1',
                           level: 'Deb.',
                           accent: AppTheme.warning,
-                          rules: const ['90s', '4 ind.', '3 mel.'],
+                          rules: const ['4 ind.', '3 mel.'],
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -183,7 +190,7 @@ class HomeScreen extends StatelessWidget {
                           tier: '2',
                           level: 'Std.',
                           accent: AppTheme.gold,
-                          rules: const ['60s', '2 ind.', '2 mel.'],
+                          rules: const ['2 ind.', '2 mel.'],
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -192,41 +199,13 @@ class HomeScreen extends StatelessWidget {
                           tier: '3',
                           level: 'Mtr.',
                           accent: AppTheme.accent,
-                          rules: const ['30s', '0 ind.', '1 mel.'],
+                          rules: const ['0 ind.', '1 mel.'],
                         ),
                       ),
                     ],
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: _HeroMetric(
-                    label: 'Ligue',
-                    value: profile.league,
-                    accent: AppTheme.gold,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _HeroMetric(
-                    label: 'Record',
-                    value: '${profile.bestScore}',
-                    accent: AppTheme.accent,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _HeroMetric(
-                    label: 'Serie',
-                    value: '${profile.currentStreak}',
-                    accent: AppTheme.highlight,
-                  ),
-                ),
-              ],
             ),
             const SizedBox(height: 18),
             Row(
@@ -256,7 +235,7 @@ class HomeScreen extends StatelessWidget {
                     ? 4
                     : constraints.maxWidth >= 620
                     ? 3
-                    : constraints.maxWidth >= 340
+                    : constraints.maxWidth >= 300
                     ? 2
                     : 1;
                 final itemWidth =
@@ -278,9 +257,11 @@ class HomeScreen extends StatelessWidget {
                                 value + (profile.arenaStars[arena.id] ?? 0),
                           ),
                           selectedArenaId: gameController.selectedBoardArena.id,
-                          onTap: () {
-                            Navigator.pushNamed(
-                              context,
+                          onTap: () async {
+                            final audio = context.read<AudioService?>();
+                            final navigator = Navigator.of(context);
+                            await audio?.playMenuTap();
+                            navigator.pushNamed(
                               BoardFamilyScreen.routeName,
                               arguments: family.id,
                             );
@@ -362,10 +343,15 @@ class HomeScreen extends StatelessWidget {
                   ),
                   const SizedBox(width: 16),
                   OutlinedButton(
-                    onPressed: () => Navigator.pushNamed(
-                      context,
-                      ProgressionScreen.routeName,
-                    ),
+                    onPressed: () async {
+                      await context.read<AudioService?>()?.playMenuTap();
+                      if (context.mounted) {
+                        Navigator.pushNamed(
+                          context,
+                          ProgressionScreen.routeName,
+                        );
+                      }
+                    },
                     child: const Text('Progression'),
                   ),
                 ],
@@ -373,59 +359,6 @@ class HomeScreen extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _HeroMetric extends StatelessWidget {
-  const _HeroMetric({
-    required this.label,
-    required this.value,
-    required this.accent,
-  });
-
-  final String label;
-  final String value;
-  final Color accent;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        gradient: const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0x228ED7A5), Color(0x101C2B20)],
-        ),
-        border: Border.all(color: AppTheme.gold.withValues(alpha: 0.14)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: Theme.of(
-              context,
-            ).textTheme.labelMedium?.copyWith(color: AppTheme.textMuted),
-          ),
-          const SizedBox(height: 8),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              value,
-              maxLines: 1,
-              softWrap: false,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: accent,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -524,7 +457,7 @@ class _BoardArenaFamilyCard extends StatelessWidget {
   final BoardArenaFamily family;
   final int unlockedStars;
   final String selectedArenaId;
-  final VoidCallback onTap;
+  final FutureOr<void> Function() onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -532,7 +465,9 @@ class _BoardArenaFamilyCard extends StatelessWidget {
       (arena) => arena.id == selectedArenaId,
     );
     return InkWell(
-      onTap: onTap,
+      onTap: () {
+        unawaited(Future.sync(onTap));
+      },
       borderRadius: BorderRadius.circular(18),
       child: Container(
         padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
@@ -542,8 +477,12 @@ class _BoardArenaFamilyCard extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              family.colors[0].withValues(alpha: containsSelected ? 0.62 : 0.46),
-              family.colors[1].withValues(alpha: containsSelected ? 0.28 : 0.18),
+              family.colors[0].withValues(
+                alpha: containsSelected ? 0.62 : 0.46,
+              ),
+              family.colors[1].withValues(
+                alpha: containsSelected ? 0.28 : 0.18,
+              ),
               family.colors[2].withValues(alpha: 0.1),
             ],
           ),

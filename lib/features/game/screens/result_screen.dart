@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/models/arena_scene_theme.dart';
 import '../../../core/widgets/arena_shell.dart';
 import '../../progression/controllers/player_progress_controller.dart';
+import '../../../services/audio_service.dart';
 import '../../../theme/app_theme.dart';
 import '../controllers/game_controller.dart';
 import '../models/board_arena_family.dart';
@@ -36,7 +39,8 @@ class ResultScreen extends StatelessWidget {
     final headline = isVictory ? 'Belle manche.' : 'Peut mieux faire.';
     final family = BoardArenaFamilyCatalog.byArenaId(session.boardArenaId);
     final sceneTheme = family?.sceneTheme ?? ArenaShell.defaultSceneTheme;
-    final familyColors = family?.colors ??
+    final familyColors =
+        family?.colors ??
         const <Color>[AppTheme.accent, AppTheme.gold, AppTheme.highlight];
 
     return Scaffold(
@@ -62,9 +66,13 @@ class ResultScreen extends StatelessWidget {
                             padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
                             gradientColors: [
                               sceneTheme.backgroundMid.withValues(alpha: 0.88),
-                              sceneTheme.backgroundBottom.withValues(alpha: 0.94),
+                              sceneTheme.backgroundBottom.withValues(
+                                alpha: 0.94,
+                              ),
                             ],
-                            borderColor: familyColors[1].withValues(alpha: 0.24),
+                            borderColor: familyColors[1].withValues(
+                              alpha: 0.24,
+                            ),
                             glowColor: sceneTheme.glow,
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -158,9 +166,12 @@ class ResultScreen extends StatelessWidget {
                             ),
                             onPressed: () async {
                               await context
-                                  .read<GameController>()
-                                  .startNewGame();
+                                  .read<AudioService?>()
+                                  ?.playMenuConfirm();
                               if (context.mounted) {
+                                unawaited(
+                                  context.read<GameController>().startNewGame(),
+                                );
                                 Navigator.pushReplacementNamed(
                                   context,
                                   GameScreen.routeName,
@@ -183,11 +194,18 @@ class ResultScreen extends StatelessWidget {
                                 color: familyColors[1].withValues(alpha: 0.34),
                               ),
                             ),
-                            onPressed: () => Navigator.pushNamedAndRemoveUntil(
-                              context,
-                              HomeScreen.routeName,
-                              (route) => false,
-                            ),
+                            onPressed: () async {
+                              await context
+                                  .read<AudioService?>()
+                                  ?.playMenuBack();
+                              if (context.mounted) {
+                                Navigator.pushNamedAndRemoveUntil(
+                                  context,
+                                  HomeScreen.routeName,
+                                  (route) => false,
+                                );
+                              }
+                            },
                             child: const Text(
                               'Retour a l accueil',
                               textAlign: TextAlign.center,
@@ -406,11 +424,11 @@ class _StatChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
         decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
+          borderRadius: BorderRadius.circular(18),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
               sceneTheme.highlight.withValues(alpha: 0.12),
               sceneTheme.backgroundBottom.withValues(alpha: 0.3),
             ],

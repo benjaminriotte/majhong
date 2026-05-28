@@ -34,6 +34,12 @@ class BoardArenaChoiceChip extends StatelessWidget {
     final previewCells = BoardGenerator.previewCellsForTemplates(
       arena.templateIds,
     );
+    final previewTileCount = BoardGenerator.previewTileCountForTemplates(
+      arena.templateIds,
+    );
+    final masterSeconds = (previewTileCount * 0.9).ceil();
+    final standardSeconds = (previewTileCount * 1.5).ceil();
+    final beginnerSeconds = previewTileCount * 3;
 
     return InkWell(
       onTap: onTap,
@@ -47,19 +53,11 @@ class BoardArenaChoiceChip extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: selected
-                ? <Color>[
-                    visualTheme.surfaceStrong,
-                    visualTheme.surfaceSoft,
-                  ]
-                : <Color>[
-                    visualTheme.surfaceSoft,
-                    visualTheme.surfaceBase,
-                  ],
+                ? <Color>[visualTheme.surfaceStrong, visualTheme.surfaceSoft]
+                : <Color>[visualTheme.surfaceSoft, visualTheme.surfaceBase],
           ),
           border: Border.all(
-            color: selected
-                ? visualTheme.strokeStrong
-                : visualTheme.strokeSoft,
+            color: selected ? visualTheme.strokeStrong : visualTheme.strokeSoft,
           ),
           boxShadow: [
             BoxShadow(
@@ -185,6 +183,13 @@ class BoardArenaChoiceChip extends StatelessWidget {
                           ),
                         ),
                       ),
+                      const SizedBox(height: 5),
+                      _ArenaTargetsStrip(
+                        masterLabel: _formatSeconds(masterSeconds),
+                        standardLabel: _formatSeconds(standardSeconds),
+                        beginnerLabel: _formatSeconds(beginnerSeconds),
+                        theme: visualTheme,
+                      ),
                     ],
                   ),
                 ),
@@ -193,6 +198,134 @@ class BoardArenaChoiceChip extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  String _formatSeconds(int seconds) {
+    if (seconds < 60) {
+      return '${seconds}s';
+    }
+    final minutes = seconds ~/ 60;
+    final remainingSeconds = seconds % 60;
+    return remainingSeconds == 0
+        ? '${minutes}m'
+        : '$minutes:${remainingSeconds.toString().padLeft(2, '0')}';
+  }
+}
+
+class _ArenaTargetsStrip extends StatelessWidget {
+  const _ArenaTargetsStrip({
+    required this.masterLabel,
+    required this.standardLabel,
+    required this.beginnerLabel,
+    required this.theme,
+  });
+
+  final String masterLabel;
+  final String standardLabel;
+  final String beginnerLabel;
+  final _ArenaCardTheme theme;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 20,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        gradient: LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [
+            theme.previewTile.withValues(alpha: 0.12),
+            Colors.black.withValues(alpha: 0.12),
+          ],
+        ),
+        border: Border.all(color: theme.previewStroke.withValues(alpha: 0.7)),
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _ArenaTargetBadge(
+              stars: 3,
+              label: masterLabel,
+              color: AppTheme.accent,
+            ),
+            _ArenaTargetDivider(color: theme.previewStroke),
+            _ArenaTargetBadge(
+              stars: 2,
+              label: standardLabel,
+              color: AppTheme.gold.withValues(alpha: 0.95),
+            ),
+            _ArenaTargetDivider(color: theme.previewStroke),
+            _ArenaTargetBadge(
+              stars: 1,
+              label: beginnerLabel,
+              color: AppTheme.warning,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ArenaTargetBadge extends StatelessWidget {
+  const _ArenaTargetBadge({
+    required this.stars,
+    required this.label,
+    required this.color,
+  });
+
+  final int stars;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          '$stars',
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            color: color,
+            fontSize: 8.5,
+            fontWeight: FontWeight.w900,
+            height: 1,
+          ),
+        ),
+        const SizedBox(width: 1),
+        Icon(Icons.star_rounded, size: 9, color: color),
+        const SizedBox(width: 2),
+        Text(
+          label,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            color: AppTheme.textPrimary.withValues(alpha: 0.9),
+            fontSize: 8.5,
+            fontWeight: FontWeight.w800,
+            height: 1,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ArenaTargetDivider extends StatelessWidget {
+  const _ArenaTargetDivider({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 1,
+      height: 10,
+      margin: const EdgeInsets.symmetric(horizontal: 4),
+      color: color.withValues(alpha: 0.55),
     );
   }
 }
@@ -338,12 +471,7 @@ class _ArenaSignaturePainter extends CustomPainter {
           final y = size.height * (0.3 + (index * 0.18));
           final path = Path()
             ..moveTo(10, y)
-            ..quadraticBezierTo(
-              size.width * 0.3,
-              y - 7,
-              size.width * 0.54,
-              y,
-            )
+            ..quadraticBezierTo(size.width * 0.3, y - 7, size.width * 0.54, y)
             ..quadraticBezierTo(
               size.width * 0.78,
               y + 7,
@@ -401,19 +529,11 @@ class _ArenaSignaturePainter extends CustomPainter {
         );
         for (var index = 1; index < 3; index++) {
           final dx = rect.left + ((rect.width / 3) * index);
-          canvas.drawLine(
-            Offset(dx, rect.top),
-            Offset(dx, rect.bottom),
-            paint,
-          );
+          canvas.drawLine(Offset(dx, rect.top), Offset(dx, rect.bottom), paint);
         }
         for (var index = 1; index < 2; index++) {
           final dy = rect.top + ((rect.height / 2) * index);
-          canvas.drawLine(
-            Offset(rect.left, dy),
-            Offset(rect.right, dy),
-            paint,
-          );
+          canvas.drawLine(Offset(rect.left, dy), Offset(rect.right, dy), paint);
         }
     }
   }
